@@ -1,0 +1,77 @@
+from typing import Any, Literal, TypedDict
+from pydantic import BaseModel, Field
+
+CleaningAction = Literal[
+    "drop_duplicates",
+    "standardize_nulls",
+    "replace_inf_with_nan",
+    "normalize_strings",
+    "normalize_case",
+    "cast_numeric",
+    "cast_datetime",
+    "drop_column",
+    "impute_numeric_mean",
+    "impute_numeric_median",
+    "impute_numeric_zero",
+    "impute_categorical_mode",
+    "impute_categorical_unknown",
+    "clip_outliers_iqr",
+]
+
+
+class CleaningOperation(BaseModel):
+    """A single deterministic cleaning step proposed by Agent 2."""
+
+    id: str = Field(..., description="Unique operation identifier, e.g., op_1")
+    action: CleaningAction
+    column: str | None = Field(
+        default=None,
+        description="Target column name (None for table-level ops like drop_duplicates)",
+    )
+    reason: str = Field(..., description="Why this operation is recommended")
+    approved: bool = Field(default=True, description="Whether the user approved this op")
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+class CleaningPlan(BaseModel):
+    """Structured cleaning plan awaiting HITL Gate 1 confirmation."""
+
+    summary: str
+    operations: list[CleaningOperation] = Field(default_factory=list)
+
+
+class ProfileInsight(BaseModel):
+    """Structured schema interpretation produced by Agent 1 (Gemini)."""
+
+    overview: str
+    quality_concerns: list[str] = Field(default_factory=list)
+    id_or_leakage_columns: list[str] = Field(default_factory=list)
+    candidate_target_columns: list[str] = Field(default_factory=list)
+
+
+class RunState(TypedDict, total=False):
+    """Compact shared state passed across LangGraph agents (never holds raw CSV rows)."""
+
+    run_id: str
+    dataset_name: str
+    stage: str
+
+    # File pointers in ArtifactStore
+    raw_upload_path: str
+    raw_data_path: str
+    clean_data_path: str | None
+    artifact_paths: dict[str, str]
+    ingestion_meta: dict[str, Any]
+
+    # Compact summaries safe for LLM context
+    schema_summary: dict[str, Any]
+    profile_insight: dict[str, Any] | None
+    cleaning_plan: list[dict[str, Any]]
+    cleaning_plan_summary: str | None
+    cleaning_approved: bool
+    cleaning_log: list[dict[str, Any]]
+
+    # HITL & observability
+    hitl_pending: dict[str, Any] | None
+    errors: list[dict[str, Any]]
+    trace: list[dict[str, Any]]
