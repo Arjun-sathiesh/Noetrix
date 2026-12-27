@@ -886,22 +886,41 @@ export function RunWorkspace({ runId }: { runId: string }) {
                         {run.trace.map((t, idx) => (
                           <li
                             key={`${t.agent}-${idx}`}
-                            className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-xs"
+                            className="px-6 py-3 text-xs"
                           >
-                            <div className="flex items-center gap-2.5">
-                              <span className="font-mono text-[10px] text-[#A1A1AA]">
-                                {idx + 1}
-                              </span>
-                              <span className="font-mono font-medium text-[#18181B]">
-                                {t.agent}
-                              </span>
-                              <span className="rounded bg-[#F4F3EF] px-2 py-0.5 font-mono text-[10px] text-[#52525B]">
-                                {t.used_llm ? "Gemini LLM" : "Deterministic"}
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2.5">
+                                <span className="font-mono text-[10px] text-[#A1A1AA]">
+                                  {idx + 1}
+                                </span>
+                                <span className="font-mono font-medium text-[#18181B]">
+                                  {t.agent}
+                                </span>
+                                <span
+                                  className={`rounded px-2 py-0.5 font-mono text-[10px] font-medium ${
+                                    t.used_llm
+                                      ? "bg-[#E6F5EE] text-[#0F5132]"
+                                      : t.llm_fallback_reason
+                                      ? "bg-[#FEF4DD] text-[#92400E]"
+                                      : "bg-[#F4F3EF] text-[#52525B]"
+                                  }`}
+                                >
+                                  {t.used_llm
+                                    ? "Gemini LLM"
+                                    : t.llm_fallback_reason
+                                    ? "Deterministic (fallback)"
+                                    : "Deterministic"}
+                                </span>
+                              </div>
+                              <span className="font-mono text-[11px] text-[#71717A]">
+                                {t.duration_ms.toFixed(1)} ms
                               </span>
                             </div>
-                            <span className="font-mono text-[11px] text-[#71717A]">
-                              {t.duration_ms.toFixed(1)} ms
-                            </span>
+                            {t.llm_fallback_reason && (
+                              <p className="mt-2 rounded-lg border border-[#F6D99A] bg-[#FEF4DD]/60 px-3 py-1.5 font-mono text-[11px] text-[#92400E] break-all">
+                                Gemini fallback reason: {t.llm_fallback_reason}
+                              </p>
+                            )}
                           </li>
                         ))}
                       </ul>
