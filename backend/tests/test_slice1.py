@@ -10,6 +10,7 @@ from app.api.main import app
 from app.core.artifacts import ArtifactStore
 from app.core.state import CleaningOperation
 from app.orchestrator.graph import build_noetrix_graph
+from app.agents.cleaning_agent import _merge_hybrid_plan
 from app.tools.cleaning import (
     apply_cleaning_plan,
     build_heuristic_cleaning_plan,
@@ -146,6 +147,70 @@ def test_validate_cleaning_operations_blocks_hallucinations():
     assert validated[0].column is None
     assert validated[1].id == "op_2"
     assert validated[1].column == "age"
+
+
+def test_hybrid_cleaning_merge_preserves_llm_and_restores_missed_ops():
+    llm_ops = [
+        CleaningOperation(
+            id="l1",
+            action="impute_numeric_mean",
+            column="age",
+            reason="LLM chose mean for symmetric age",
+            approved=True,
+        ),
+        CleaningOperation(
+            id="l2",
+            action="drop_column",
+            column="empty_col",
+            reason="Completely empty",
+            approved=True,
+        ),
+    ]
+    baseline_ops = [
+        # Same (age, impute) category -> must NOT conflict with LLM's mean choice
+        CleaningOperation(
+            id="b1",
+            action="impute_numeric_median",
+            column="age",
+            reason="Baseline median",
+            approved=True,
+        ),
+        # Missed critical op -> restored with approved=True
+        CleaningOperation(
+            id="b2",
+            action="drop_duplicates",
+            column=None,
+            reason="Remove 2 duplicate rows",
+            approved=True,
+        ),
+        # Missed optional judgment op -> restored with approved=False
+        CleaningOperation(
+            id="b3",
+            action="clip_outliers_iqr",
+            column="salary",
+            reason="Clip extreme salaries",
+            approved=True,
+        ),
+        # Belongs to dropped column -> must NOT be restored
+        CleaningOperation(
+            id="b4",
+            action="impute_categorical_unknown",
+            column="empty_col",
+            reason="Should be ignored since empty_col is dropped",
+            approved=True,
+        ),
+    ]
+
+    merged, crit, opt = _merge_hybrid_plan(llm_ops, baseline_ops)
+    assert crit == 1
+    assert opt == 1
+    assert len(merged) == 4
+    by_col_action = {(o.column, o.action): o for o in merged}
+    assert ("age", "impute_numeric_mean") in by_col_action
+    assert ("age", "impute_numeric_median") not in by_col_action
+    assert by_col_action[(None, "drop_duplicates")].approved is True
+    assert by_col_action[("salary", "clip_outliers_iqr")].approved is False
+    assert ("empty_col", "impute_categorical_unknown") not in by_col_action
 
 
 def test_langgraph_hitl_pause_and_resume(messy_semicolon_csv: Path, tmp_path: Path, monkeypatch):
