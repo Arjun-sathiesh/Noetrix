@@ -74,7 +74,7 @@ const STAGES = [
     title: "Intent-Driven AutoML & Tuning",
     agent: "Agents 6–8",
     desc: "Plain-English goal framing, leakage-safe CV training across sklearn/XGBoost/LightGBM/CatBoost, Optuna & SHAP.",
-    status: "planned",
+    status: "live",
     icon: Bot,
     accent: "#7C3AED",
     soft: "#F3EEFF",

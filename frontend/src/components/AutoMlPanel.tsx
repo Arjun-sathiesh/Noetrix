@@ -1,0 +1,442 @@
+"use client";
+
+import { useState } from "react";
+import { motion } from "framer-motion";
+import {
+  AlertCircle,
+  Bot,
+  CheckCircle2,
+  Cpu,
+  Download,
+  Loader2,
+  ShieldAlert,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
+import {
+  frameAutoMlGoal,
+  getModelDownloadUrl,
+  trainAutoMlModels,
+} from "@/lib/api";
+import type { AutoMlResponse, MlSpec, MlTaskType } from "@/lib/types";
+
+interface AutoMlPanelProps {
+  runId: string;
+  columns: string[];
+  onUpdated?: () => void;
+}
+
+const METRIC_OPTIONS: Record<MlTaskType, string[]> = {
+  binary_cls: ["f1", "roc_auc", "accuracy", "precision", "recall"],
+  multiclass_cls: ["f1_macro", "accuracy"],
+  regression: ["rmse", "mae", "r2"],
+  clustering: ["silhouette"],
+};
+
+const GOAL_EXAMPLES = [
+  "Predict customer churn",
+  "Estimate numeric revenue or price",
+  "Segment records into natural clusters",
+];
+
+export function AutoMlPanel({ runId, columns, onUpdated }: AutoMlPanelProps) {
+  const [goal, setGoal] = useState("");
+  const [framing, setFraming] = useState(false);
+  const [training, setTraining] = useState(false);
+  const [spec, setSpec] = useState<MlSpec | null>(null);
+  const [output, setOutput] = useState<AutoMlResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleFrame = async () => {
+    if (!goal.trim()) return;
+    setFraming(true);
+    setError(null);
+    setOutput(null);
+    try {
+      const res = await frameAutoMlGoal(runId, goal.trim());
+      setSpec(res.ml_spec);
+      onUpdated?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not frame ML problem.");
+    } finally {
+      setFraming(false);
+    }
+  };
+
+  const handleTrain = async () => {
+    if (!spec) return;
+    setTraining(true);
+    setError(null);
+    try {
+      const res = await trainAutoMlModels(runId, spec);
+      setOutput(res);
+      onUpdated?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "AutoML training failed.");
+    } finally {
+      setTraining(false);
+    }
+  };
+
+  const toggleExcluded = (col: string) => {
+    if (!spec) return;
+    const exists = spec.excluded_columns.includes(col);
+    const next = exists
+      ? spec.excluded_columns.filter((c) => c !== col)
+      : [...spec.excluded_columns, col];
+    setSpec({ ...spec, excluded_columns: next });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Step 1: Plain-English Intent Card */}
+      <div className="rounded-2xl border border-[#D8C6FC] bg-[#F3EEFF]/55 p-6">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[#6D28D9]">
+          <Bot className="h-4 w-4" />
+          <span>Agent 6 · Conversational AutoML Framing</span>
+        </div>
+        <h3 className="mt-2 font-serif text-2xl text-[#18181B]">
+          What do you want to predict or discover?
+        </h3>
+        <p className="mt-1 text-xs text-[#52525B]">
+          Describe your goal in plain English. Agent 6 classifies the ML task,
+          picks the target &amp; metric, flags leakage columns, and pauses at{" "}
+          <strong>HITL Gate 2</strong> before training any model.
+        </p>
+
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+          <input
+            type="text"
+            value={goal}
+            onChange={(e) => setGoal(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void handleFrame();
+            }}
+            placeholder="e.g., Predict whether a patient will be readmitted..."
+            className="flex-1 rounded-xl border border-[#D4D2C9] bg-white px-4 py-2.5 text-sm text-[#18181B] shadow-sm focus:border-[#7C3AED] focus:outline-none"
+          />
+          <button
+            type="button"
+            disabled={!goal.trim() || framing}
+            onClick={() => void handleFrame()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#7C3AED] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#6D28D9] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {framing ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Framing…
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-4 w-4" />
+                Frame ML Task
+              </>
+            )}
+          </button>
+        </div>
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          {GOAL_EXAMPLES.map((ex) => (
+            <button
+              key={ex}
+              type="button"
+              onClick={() => setGoal(ex)}
+              className="rounded-full border border-[#D8C6FC] bg-white px-3 py-1 text-[11px] text-[#5B21B6] transition hover:bg-[#F3EEFF]"
+            >
+              {ex}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {error && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-[#F5D0A9] bg-[#FFF8EB] px-4 py-3 text-sm text-[#92400E]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Step 2: HITL Gate 2 Confirmation Card */}
+      {spec && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-2xl border border-[#E8D5B0] bg-white p-6 shadow-[0_6px_28px_rgba(180,83,9,0.05)]"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EFECE4] pb-4">
+            <div className="flex items-start gap-2.5">
+              <div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#FEF4DD] text-[#B45309]">
+                <ShieldAlert className="h-4 w-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-[#18181B]">
+                  HITL Gate 2 — Confirm ML Specification
+                </h3>
+                <p className="mt-0.5 text-xs text-[#52525B]">{spec.reasoning}</p>
+              </div>
+            </div>
+            <span className="rounded-full bg-[#FEF4DD] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#92400E]">
+              Anti-leakage CV
+            </span>
+          </div>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="text-xs">
+              <span className="mb-1 block font-mono text-[10px] uppercase text-[#71717A]">
+                Task Type
+              </span>
+              <select
+                value={spec.task_type}
+                onChange={(e) => {
+                  const nextTask = e.target.value as MlTaskType;
+                  setSpec({
+                    ...spec,
+                    task_type: nextTask,
+                    metric: METRIC_OPTIONS[nextTask][0],
+                    target_column: nextTask === "clustering" ? null : spec.target_column || columns[0],
+                  });
+                }}
+                className="w-full rounded-lg border border-[#D4D2C9] bg-[#FAF9F7] px-3 py-2 text-xs text-[#18181B]"
+              >
+                <option value="binary_cls">Binary Classification</option>
+                <option value="multiclass_cls">Multiclass Classification</option>
+                <option value="regression">Regression</option>
+                <option value="clustering">Clustering</option>
+              </select>
+            </label>
+
+            <label className="text-xs">
+              <span className="mb-1 block font-mono text-[10px] uppercase text-[#71717A]">
+                Target Column
+              </span>
+              <select
+                disabled={spec.task_type === "clustering"}
+                value={spec.target_column || ""}
+                onChange={(e) =>
+                  setSpec({ ...spec, target_column: e.target.value || null })
+                }
+                className="w-full rounded-lg border border-[#D4D2C9] bg-[#FAF9F7] px-3 py-2 text-xs text-[#18181B] disabled:opacity-50"
+              >
+                {spec.task_type === "clustering" ? (
+                  <option value="">None (unsupervised)</option>
+                ) : (
+                  columns.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))
+                )}
+              </select>
+            </label>
+
+            <label className="text-xs">
+              <span className="mb-1 block font-mono text-[10px] uppercase text-[#71717A]">
+                Primary Metric
+              </span>
+              <select
+                value={spec.metric}
+                onChange={(e) => setSpec({ ...spec, metric: e.target.value })}
+                className="w-full rounded-lg border border-[#D4D2C9] bg-[#FAF9F7] px-3 py-2 text-xs text-[#18181B]"
+              >
+                {METRIC_OPTIONS[spec.task_type].map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="text-xs">
+              <span className="mb-1 block font-mono text-[10px] uppercase text-[#71717A]">
+                CV Folds
+              </span>
+              <input
+                type="number"
+                min={2}
+                max={10}
+                value={spec.cv_folds}
+                onChange={(e) =>
+                  setSpec({ ...spec, cv_folds: Math.min(10, Math.max(2, Number(e.target.value) || 5)) })
+                }
+                className="w-full rounded-lg border border-[#D4D2C9] bg-[#FAF9F7] px-3 py-2 text-xs text-[#18181B]"
+              />
+            </label>
+          </div>
+
+          <div className="mt-5">
+            <p className="mb-2 font-mono text-[10px] uppercase text-[#71717A]">
+              Excluded Columns (click to toggle leakage / ID exclusions)
+            </p>
+            <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-[#EFECE4] bg-[#FAF9F7] p-3">
+              {columns
+                .filter((c) => c !== spec.target_column)
+                .map((col) => {
+                  const excluded = spec.excluded_columns.includes(col);
+                  return (
+                    <button
+                      key={col}
+                      type="button"
+                      onClick={() => toggleExcluded(col)}
+                      className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] transition ${
+                        excluded
+                          ? "border-[#F4C6B7] bg-[#FDEFEA] text-[#9A3412] line-through"
+                          : "border-[#E4E2DA] bg-white text-[#52525B] hover:border-[#0F5132]"
+                      }`}
+                    >
+                      {col}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#EFECE4] pt-4">
+            <p className="text-xs text-[#52525B]">
+              Fits imputers, scalers &amp; encoders strictly inside CV folds using{" "}
+              <code className="font-mono text-[11px]">raw.parquet</code>.
+            </p>
+            <button
+              type="button"
+              disabled={training}
+              onClick={() => void handleTrain()}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#0F5132] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#0B3D27] disabled:opacity-60"
+            >
+              {training ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Training model zoo…
+                </>
+              ) : (
+                <>
+                  <Cpu className="h-4 w-4" />
+                  Confirm &amp; Train Models
+                </>
+              )}
+            </button>
+          </div>
+        </motion.div>
+      )}
+
+      {/* Step 3: Winner Banner & Leaderboard */}
+      {output && output.results.best_model && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="space-y-5"
+        >
+          <div className="rounded-2xl border border-[#B7DFCA] bg-[#E6F5EE]/75 p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F5132] text-white shadow-sm">
+                  <Trophy className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0F5132]">
+                    Best Model · {output.results.task_type}
+                  </p>
+                  <h3 className="font-serif text-3xl text-[#18181B]">
+                    {output.results.best_model.name}
+                  </h3>
+                  <p className="mt-1 text-xs text-[#52525B]">
+                    {output.explanation.winner_rationale}
+                  </p>
+                </div>
+              </div>
+
+              <a
+                href={getModelDownloadUrl(runId, output.results.best_model.key)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F5132] px-4 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-[#0B3D27]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download .joblib
+              </a>
+            </div>
+            <p className="mt-4 text-xs leading-relaxed text-[#18181B]">
+              {output.explanation.summary}
+            </p>
+          </div>
+
+          <div className="overflow-hidden rounded-2xl border border-[#E4E2DA] bg-white">
+            <div className="border-b border-[#EFECE4] px-6 py-4">
+              <h4 className="text-sm font-semibold text-[#18181B]">
+                Cross-Validation Model Leaderboard ({output.results.rows_used.toLocaleString()} rows)
+              </h4>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#EFECE4] bg-[#FAF9F7] font-mono text-[10px] uppercase tracking-wider text-[#71717A]">
+                  <tr>
+                    <th className="px-5 py-3">Rank</th>
+                    <th className="px-4 py-3">Model</th>
+                    <th className="px-4 py-3">Family</th>
+                    <th className="px-4 py-3">CV ({output.results.primary_metric})</th>
+                    <th className="px-4 py-3">Train</th>
+                    <th className="px-4 py-3">Overfit Gap</th>
+                    <th className="px-4 py-3">Time</th>
+                    <th className="px-5 py-3">Artifact</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F2F0EA]">
+                  {output.results.leaderboard.map((m, idx) => (
+                    <tr key={m.key} className="hover:bg-[#FAF9F7]">
+                      <td className="px-5 py-3 font-mono font-semibold text-[#18181B]">
+                        #{idx + 1}
+                      </td>
+                      <td className="px-4 py-3 font-medium text-[#18181B]">
+                        {m.name}
+                        {idx === 0 && (
+                          <CheckCircle2 className="ml-1.5 inline h-3.5 w-3.5 text-[#0F5132]" />
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-[#52525B]">{m.family}</td>
+                      <td className="px-4 py-3 font-mono font-semibold text-[#0F5132]">
+                        {m.cv_score}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[#52525B]">
+                        {m.train_score}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-medium ${
+                            m.overfitting_warning
+                              ? "bg-[#FEF4DD] text-[#92400E]"
+                              : "bg-[#F4F3EF] text-[#52525B]"
+                          }`}
+                        >
+                          {m.overfit_gap}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[#71717A]">
+                        {m.fit_time_ms} ms
+                      </td>
+                      <td className="px-5 py-3">
+                        <a
+                          href={getModelDownloadUrl(runId, m.key)}
+                          className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#1D4ED8] hover:underline"
+                        >
+                          <Download className="h-3 w-3" />
+                          .joblib
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {output.explanation.overfitting_notes.length > 0 && (
+            <div className="rounded-2xl border border-[#F6D99A] bg-[#FEF4DD]/55 p-5 text-xs text-[#92400E]">
+              <p className="font-semibold">Overfitting &amp; Stability Notes</p>
+              <ul className="mt-2 list-disc space-y-1 pl-4">
+                {output.explanation.overfitting_notes.map((n, idx) => (
+                  <li key={idx}>{n}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </motion.div>
+      )}
+    </div>
+  );
+}

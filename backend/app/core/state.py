@@ -81,6 +81,31 @@ class FinalInsightsReport(BaseModel):
     recommendations: list[str] = Field(default_factory=list)
 
 
+TaskType = Literal["binary_cls", "multiclass_cls", "regression", "clustering"]
+
+
+class MlSpec(BaseModel):
+    """Structured ML problem specification awaiting HITL Gate 2 confirmation."""
+
+    goal: str
+    task_type: TaskType
+    target_column: str | None = None
+    metric: str
+    cv_folds: int = Field(default=5, ge=2, le=10)
+    excluded_columns: list[str] = Field(default_factory=list)
+    reasoning: str = ""
+    confirmed: bool = False
+
+
+class AutoMlExplanation(BaseModel):
+    """Plain-English leaderboard commentary produced by Agent 7."""
+
+    summary: str
+    winner_rationale: str
+    overfitting_notes: list[str] = Field(default_factory=list)
+    next_steps: list[str] = Field(default_factory=list)
+
+
 class RunState(TypedDict, total=False):
     """Compact shared state passed across LangGraph agents (never holds raw CSV rows)."""
 

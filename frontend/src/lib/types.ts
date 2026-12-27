@@ -220,6 +220,57 @@ export interface DashboardSnapshot {
   charts: ChartItem[];
 }
 
+export type MlTaskType = "binary_cls" | "multiclass_cls" | "regression" | "clustering";
+
+export interface MlSpec {
+  goal: string;
+  task_type: MlTaskType;
+  target_column: string | null;
+  metric: string;
+  cv_folds: number;
+  excluded_columns: string[];
+  reasoning: string;
+  confirmed: boolean;
+}
+
+export interface LeaderboardEntry {
+  key: string;
+  name: string;
+  family: string;
+  library: string;
+  primary_metric: string;
+  cv_score: number | null;
+  train_score: number | null;
+  overfit_gap: number | null;
+  metrics: Record<string, number | null>;
+  fit_time_ms: number;
+  overfitting_warning: boolean;
+  artifact_file: string;
+}
+
+export interface AutoMlResponse {
+  ml_spec: MlSpec;
+  results: {
+    task_type: MlTaskType;
+    target_column: string | null;
+    primary_metric: string;
+    higher_is_better: boolean;
+    cv_folds_used?: number;
+    rows_used: number;
+    sampled_for_speed?: boolean;
+    features_used: { numeric: string[]; categorical: string[] };
+    best_model: LeaderboardEntry | null;
+    leaderboard: LeaderboardEntry[];
+    skipped_models: { model: string; reason: string }[];
+  };
+  explanation: {
+    summary: string;
+    winner_rationale: string;
+    overfitting_notes: string[];
+    next_steps: string[];
+  };
+}
+
 export interface ChartsArtifact {
   charts: ChartItem[];
 }

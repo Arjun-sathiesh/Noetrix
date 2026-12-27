@@ -6,10 +6,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+from app.agents.automl_agent import run_automl_agent
+from app.agents.ml_framing_agent import frame_ml_problem
 from app.core.artifacts import ArtifactStore
 from app.core.config import get_settings
 from app.core.llm import has_llm_credentials
-from app.core.state import CleaningOperation
+from app.core.state import CleaningOperation, MlSpec
 from app.orchestrator.graph import get_orchestrator
 from app.tools.dashboard import (
     apply_filters,
@@ -46,6 +48,14 @@ class CustomChartRequest(BaseModel):
     y_col: str | None = None
     group_col: str | None = None
     filters: dict[str, list[str]] = {}
+
+
+class FrameMlRequest(BaseModel):
+    goal: str
+
+
+class TrainAutoMlRequest(BaseModel):
+    ml_spec: MlSpec
 
 
 def _thread_config(run_id: str) -> dict:
@@ -237,4 +247,82 @@ def export_clean_csv(run_id: str):
         content=csv_bytes,
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{name}_cleaned.csv"'},
+    )
+
+
+@app.post("/runs/{run_id}/automl/frame")
+def automl_frame(run_id: str, payload: FrameMlRequest):
+    """Agent 6: Convert plain-English ML goal into a validated MlSpec awaiting HITL Gate 2."""
+    graph = get_orchestrator()
+    snapshot = graph.get_state(_thread_config(run_id))
+    if not snapshot or not snapshot.values:
+        raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found.")
+    summary = snapshot.values.get("schema_summary")
+    if not summary:
+        raise HTTPException(status_code=400, detail="Dataset schema summary not available.")
+
+    ml_spec, trace_entry = frame_ml_problem(payload.goal, summary)
+    store = ArtifactStore()
+    spec_path = store.save_json(run_id, "ml_spec.json", ml_spec)
+    paths = dict(snapshot.values.get("artifact_paths", {}))
+    paths["ml_spec"] = spec_path
+
+    trace = list(snapshot.values.get("trace", []))
+    trace.append(trace_entry)
+    graph.update_state(
+        _thread_config(run_id),
+        {"artifact_paths": paths, "trace": trace},
+    )
+    return {"ml_spec": ml_spec, "trace_entry": trace_entry}
+
+
+@app.post("/runs/{run_id}/automl/train")
+def automl_train(run_id: str, payload: TrainAutoMlRequest):
+    """Agent 7: Train pluggable model zoo with anti-leakage CV using raw.parquet."""
+    graph = get_orchestrator()
+    snapshot = graph.get_state(_thread_config(run_id))
+    if not snapshot or not snapshot.values:
+        raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found.")
+
+    raw_path = snapshot.values.get("raw_data_path")
+    if not raw_path:
+        raise HTTPException(status_code=404, detail=f"Raw dataset missing for run {run_id!r}.")
+
+    store = ArtifactStore()
+    raw_df = store.load_parquet(raw_path)
+    spec_dict = payload.ml_spec.model_dump()
+    spec_dict["confirmed"] = True
+    models_dir = store.run_dir(run_id) / "models"
+
+    try:
+        results, explanation, trace_entry = run_automl_agent(raw_df, spec_dict, models_dir)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    lb_payload = {"ml_spec": spec_dict, "results": results, "explanation": explanation}
+    lb_path = store.save_json(run_id, "leaderboard.json", lb_payload)
+    paths = dict(snapshot.values.get("artifact_paths", {}))
+    paths["leaderboard"] = lb_path
+
+    trace = list(snapshot.values.get("trace", []))
+    trace.append(trace_entry)
+    graph.update_state(
+        _thread_config(run_id),
+        {"artifact_paths": paths, "trace": trace},
+    )
+    return lb_payload
+
+
+@app.get("/runs/{run_id}/automl/models/{model_key}/download")
+def download_trained_model(run_id: str, model_key: str):
+    """Download a trained joblib pipeline artifact."""
+    safe_key = "".join(c for c in model_key if c.isalnum() or c in ("_", "-"))
+    store = ArtifactStore()
+    path = store.run_dir(run_id) / "models" / f"{safe_key}.joblib"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"Model artifact {safe_key!r} not found.")
+    return Response(
+        content=path.read_bytes(),
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{safe_key}_{run_id}.joblib"'},
     )

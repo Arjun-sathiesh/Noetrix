@@ -1,4 +1,5 @@
 import type {
+  AutoMlResponse,
   ChartItem,
   ChartsArtifact,
   CleaningOperation,
@@ -7,6 +8,7 @@ import type {
   EdaArtifact,
   HealthStatus,
   InsightsArtifact,
+  MlSpec,
   ProfileArtifact,
   RunState,
   StatsTestsArtifact,
@@ -172,4 +174,40 @@ export async function buildCustomDashboardChart(
 
 export function getCleanCsvExportUrl(runId: string): string {
   return `${API_BASE}/runs/${encodeURIComponent(runId)}/export/clean-csv`;
+}
+
+export async function frameAutoMlGoal(
+  runId: string,
+  goal: string
+): Promise<{ ml_spec: MlSpec }> {
+  const res = await fetch(
+    `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/frame`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ goal }),
+    }
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function trainAutoMlModels(
+  runId: string,
+  mlSpec: MlSpec
+): Promise<AutoMlResponse> {
+  const res = await fetch(
+    `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/train`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ml_spec: mlSpec }),
+    }
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export function getModelDownloadUrl(runId: string, modelKey: string): string {
+  return `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/models/${encodeURIComponent(modelKey)}/download`;
 }

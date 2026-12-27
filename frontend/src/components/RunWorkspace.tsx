@@ -37,12 +37,13 @@ import type {
   RunState,
   StatsTestsArtifact,
 } from "@/lib/types";
+import { AutoMlPanel } from "./AutoMlPanel";
 import { CleaningGateCard } from "./CleaningGateCard";
 import { Navbar } from "./Navbar";
 import { ScrollProgressBar } from "./ScrollProgressBar";
 import { StepTracker } from "./StepTracker";
 
-type TabId = "overview" | "preview" | "cleaning" | "eda" | "charts" | "insights" | "audit";
+type TabId = "overview" | "preview" | "cleaning" | "eda" | "charts" | "insights" | "automl" | "audit";
 
 const TABS: { id: TabId; label: string }[] = [
   { id: "overview", label: "Overview & Schema" },
@@ -51,6 +52,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "eda", label: "EDA & Stats" },
   { id: "charts", label: "Charts" },
   { id: "insights", label: "Insights & Report" },
+  { id: "automl", label: "AutoML" },
   { id: "audit", label: "Audit & Trace" },
 ];
 
@@ -792,6 +794,22 @@ export function RunWorkspace({ runId }: { runId: string }) {
                         </div>
                       </>
                     )}
+                  </motion.div>
+                )}
+
+                {activeTab === "automl" && (
+                  <motion.div
+                    key="automl"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.22 }}
+                  >
+                    <AutoMlPanel
+                      runId={runId}
+                      columns={profile.columns.map((c) => c.name)}
+                      onUpdated={() => void loadData(true)}
+                    />
                   </motion.div>
                 )}
 
