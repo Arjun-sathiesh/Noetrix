@@ -46,14 +46,14 @@ export function Navbar() {
     <header className="sticky top-0 z-40 border-b border-[#E4E2DA]/80 bg-[#FAF9F7]/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
         <Link href="/" className="group flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#0F5132] text-xs font-semibold tracking-tight text-white shadow-sm transition-transform duration-200 group-hover:scale-105">
+          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-[#0F5132] to-[#0F766E] text-xs font-semibold tracking-tight text-white shadow-sm transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
             N
           </div>
           <span className="text-[15px] font-semibold tracking-tight text-[#18181B]">
             Noetrix
           </span>
-          <span className="hidden rounded-full border border-[#E4E2DA] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#52525B] sm:inline-block">
-            Slice 2
+          <span className="hidden rounded-full border border-[#B7DFCA] bg-[#E6F5EE] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#0F5132] sm:inline-block">
+            Studio
           </span>
         </Link>
 

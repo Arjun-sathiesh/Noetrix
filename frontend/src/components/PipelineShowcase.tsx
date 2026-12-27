@@ -21,6 +21,9 @@ const STAGES = [
     desc: "Multi-encoding CSV/Excel/JSON loader, header deduplication, disguised null detection, skewness, and target discovery.",
     status: "live",
     icon: ScanSearch,
+    accent: "#0F5132",
+    soft: "#E6F5EE",
+    border: "#B7DFCA",
   },
   {
     step: "03",
@@ -29,6 +32,9 @@ const STAGES = [
     desc: "Gemini proposes a structured cleaning plan. You approve or toggle every operation before deterministic execution.",
     status: "live",
     icon: ShieldCheck,
+    accent: "#C27803",
+    soft: "#FEF4DD",
+    border: "#F6D99A",
   },
   {
     step: "04–05",
@@ -37,6 +43,9 @@ const STAGES = [
     desc: "Automated distributions, correlation matrices, Chi-square, t-tests, ANOVA, and normality diagnostics.",
     status: "next",
     icon: FlaskConical,
+    accent: "#1D4ED8",
+    soft: "#EAF1FF",
+    border: "#BFD4FF",
   },
   {
     step: "06",
@@ -45,6 +54,9 @@ const STAGES = [
     desc: "Readable Plotly specs and static report exports tailored to variable types and cardinality.",
     status: "next",
     icon: BarChart3,
+    accent: "#D95D39",
+    soft: "#FDEFEA",
+    border: "#F4C6B7",
   },
   {
     step: "07–08",
@@ -53,6 +65,9 @@ const STAGES = [
     desc: "Grounded narratives strictly verified against computed artifacts, packaged into HTML/Markdown reports.",
     status: "next",
     icon: FileText,
+    accent: "#0F766E",
+    soft: "#E6F6F4",
+    border: "#B0E1DC",
   },
   {
     step: "ML",
@@ -61,6 +76,9 @@ const STAGES = [
     desc: "Plain-English goal framing, leakage-safe CV training across sklearn/XGBoost/LightGBM/CatBoost, Optuna & SHAP.",
     status: "planned",
     icon: Bot,
+    accent: "#7C3AED",
+    soft: "#F3EEFF",
+    border: "#D8C6FC",
   },
 ];
 
@@ -72,12 +90,12 @@ export function PipelineShowcase() {
     >
       <div className="mb-14 flex flex-col justify-between gap-6 md:flex-row md:items-end">
         <div>
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#0F5132]">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#1D4ED8]">
             Architecture
           </p>
           <h2 className="mt-3 font-serif text-4xl leading-[1.08] tracking-tight text-[#18181B] sm:text-5xl">
             Eight disciplined steps,{" "}
-            <span className="italic text-[#52525B]">one calm workspace.</span>
+            <span className="italic text-[#0F766E]">one calm workspace.</span>
           </h2>
         </div>
         <p className="max-w-md text-sm leading-relaxed text-[#52525B]">
@@ -96,33 +114,52 @@ export function PipelineShowcase() {
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
+              whileHover={{ y: -4 }}
               transition={{
-                duration: 0.45,
-                delay: idx * 0.06,
+                duration: 0.42,
+                delay: idx * 0.055,
                 ease: [0.22, 1, 0.36, 1],
               }}
-              className={`group relative rounded-2xl border p-6 transition-all duration-200 ${
+              style={{
+                borderColor: isLive ? item.border : "#E4E2DA",
+              }}
+              className={`group relative overflow-hidden rounded-2xl border p-6 transition-shadow duration-200 ${
                 isLive
-                  ? "border-[#CFDDD5] bg-white shadow-[0_4px_20px_rgba(15,81,50,0.04)] hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(15,81,50,0.08)]"
-                  : "border-[#E4E2DA] bg-[#F7F6F2]/70 hover:bg-white"
+                  ? "bg-white shadow-[0_6px_22px_rgba(24,24,27,0.05)] hover:shadow-[0_14px_34px_rgba(24,24,27,0.1)]"
+                  : "bg-white/80 hover:bg-white hover:shadow-[0_10px_28px_rgba(24,24,27,0.07)]"
               }`}
             >
+              {/* Top hairline color bar */}
+              <div
+                style={{ backgroundColor: item.accent }}
+                className="absolute inset-x-0 top-0 h-[3px] opacity-80 transition-opacity group-hover:opacity-100"
+              />
+
               <div className="mb-5 flex items-center justify-between">
                 <span className="font-mono text-xs font-medium text-[#71717A]">
                   {item.step}
                 </span>
                 {isLive ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E6F2EC] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#0F5132]">
+                  <span
+                    style={{ color: item.accent, backgroundColor: item.soft }}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-medium"
+                  >
                     <Check className="h-3 w-3" />
                     Active
                   </span>
                 ) : item.status === "next" ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#ECEAE3] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#52525B]">
+                  <span
+                    style={{ color: item.accent, backgroundColor: item.soft }}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-medium"
+                  >
                     <Layers className="h-2.5 w-2.5" />
                     Slice 3
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#ECEAE3] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#52525B]">
+                  <span
+                    style={{ color: item.accent, backgroundColor: item.soft }}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-medium"
+                  >
                     <Sparkles className="h-2.5 w-2.5" />
                     Phase 2–3
                   </span>
@@ -130,11 +167,12 @@ export function PipelineShowcase() {
               </div>
 
               <div
-                className={`mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl border ${
-                  isLive
-                    ? "border-[#D6E6DD] bg-[#F1F7F4] text-[#0F5132]"
-                    : "border-[#E4E2DA] bg-white text-[#52525B]"
-                }`}
+                style={{
+                  borderColor: item.border,
+                  backgroundColor: item.soft,
+                  color: item.accent,
+                }}
+                className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-3"
               >
                 <Icon className="h-4.5 w-4.5" />
               </div>
@@ -142,7 +180,10 @@ export function PipelineShowcase() {
               <h3 className="text-[16px] font-semibold tracking-tight text-[#18181B]">
                 {item.title}
               </h3>
-              <p className="mt-1 font-mono text-[11px] text-[#0F5132]/80">
+              <p
+                style={{ color: item.accent }}
+                className="mt-1 font-mono text-[11px] font-medium"
+              >
                 {item.agent}
               </p>
               <p className="mt-3 text-sm leading-relaxed text-[#52525B]">

@@ -8,12 +8,26 @@
   --ink-secondary: #52525b;
   --ink-muted: #71717a;
   --border-hairline: #e4e2da;
+
+  /* Rich Studio Editorial Palette */
   --accent-emerald: #0f5132;
-  --accent-emerald-soft: #e6f2ec;
-  --accent-amber: #b45309;
-  --accent-amber-soft: #fef3c7;
+  --accent-emerald-bright: #10b981;
+  --accent-emerald-soft: #e6f5ee;
+
   --accent-teal: #0f766e;
-  --accent-teal-soft: #e6f4f2;
+  --accent-teal-soft: #e6f6f4;
+
+  --accent-cobalt: #1d4ed8;
+  --accent-cobalt-soft: #eaf1ff;
+
+  --accent-terracotta: #d95d39;
+  --accent-terracotta-soft: #fdefea;
+
+  --accent-amber: #c27803;
+  --accent-amber-soft: #fef4dd;
+
+  --accent-plum: #7c3aed;
+  --accent-plum-soft: #f3eeff;
 }
 
 @theme inline {
@@ -43,6 +57,54 @@ body {
   }
 }
 
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes scanBeam {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  80% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(320%);
+    opacity: 0;
+  }
+}
+
+@keyframes pulseSoft {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes orbitSpin {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
@@ -54,7 +116,41 @@ body {
   animation: shimmer 1.5s ease-in-out infinite;
 }
 
-/* Crisp Notion-like subtle scrollbars for wide data tables */
+.animate-float-slow {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+
+.animate-scan-beam {
+  animation: scanBeam 3.6s ease-in-out infinite;
+}
+
+.animate-pulse-soft {
+  animation: pulseSoft 2.8s ease-in-out infinite;
+}
+
+.orbit-perspective {
+  perspective: 1250px;
+}
+
+.orbit-ring {
+  transform-style: preserve-3d;
+  animation: orbitSpin 38s linear infinite;
+}
+
+.orbit-stage:hover .orbit-ring {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-scan-beam,
+  .animate-pulse-soft,
+  .orbit-ring {
+    animation: none;
+  }
+}
+
+/* Crisp subtle scrollbars for wide data tables */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
