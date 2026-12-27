@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     app_name: str = "Noetrix API"
     llm_provider: str = "gemini"
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
 
     artifacts_dir: Path = Path("../artifacts")
     max_upload_mb: int = 100
