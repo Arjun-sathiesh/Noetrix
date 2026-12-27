@@ -11,7 +11,13 @@ from app.core.config import get_settings
 from app.core.llm import has_llm_credentials
 from app.core.state import CleaningOperation
 from app.orchestrator.graph import get_orchestrator
+from app.tools.dashboard import (
+    apply_filters,
+    compute_dashboard_snapshot,
+    get_dashboard_meta,
+)
 from app.tools.ingestion import SUPPORTED_EXTENSIONS
+from app.tools.visualization import build_custom_chart
 
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version="0.1.0")
@@ -27,6 +33,19 @@ app.add_middleware(
 
 class ApproveCleaningRequest(BaseModel):
     operations: list[CleaningOperation] | None = None
+
+
+class DashboardQueryRequest(BaseModel):
+    filters: dict[str, list[str]] = {}
+    max_charts: int = 20
+
+
+class CustomChartRequest(BaseModel):
+    chart_type: str = "bar"
+    x_col: str
+    y_col: str | None = None
+    group_col: str | None = None
+    filters: dict[str, list[str]] = {}
 
 
 def _thread_config(run_id: str) -> dict:
@@ -155,3 +174,67 @@ def approve_cleaning(run_id: str, payload: ApproveCleaningRequest):
         )
 
     return graph.invoke(None, config=config)
+
+
+def _load_clean_df_for_run(run_id: str):
+    graph = get_orchestrator()
+    snapshot = graph.get_state(_thread_config(run_id))
+    if not snapshot or not snapshot.values:
+        raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found.")
+    path = snapshot.values.get("clean_data_path") or snapshot.values.get("raw_data_path")
+    if not path:
+        raise HTTPException(status_code=404, detail=f"No dataset found for run {run_id!r}.")
+    return ArtifactStore().load_parquet(path), snapshot.values
+
+
+@app.get("/runs/{run_id}/dashboard-meta")
+def dashboard_meta(run_id: str):
+    """Return available slicers, numeric columns, and total row counts for the BI dashboard."""
+    df, state = _load_clean_df_for_run(run_id)
+    meta = get_dashboard_meta(df)
+    meta["dataset_name"] = state.get("dataset_name", "dataset")
+    meta["run_id"] = run_id
+    return meta
+
+
+@app.post("/runs/{run_id}/dashboard-query")
+def dashboard_query(run_id: str, payload: DashboardQueryRequest):
+    """Cross-filter KPIs and dynamic charts using Power BI–style slicers."""
+    df, _ = _load_clean_df_for_run(run_id)
+    return compute_dashboard_snapshot(
+        df,
+        filters=payload.filters,
+        max_charts=min(max(payload.max_charts, 6), 24),
+    )
+
+
+@app.post("/runs/{run_id}/dashboard-custom-chart")
+def dashboard_custom_chart(run_id: str, payload: CustomChartRequest):
+    """Build an on-the-fly custom Plotly chart from user-selected columns and active slicers."""
+    df, _ = _load_clean_df_for_run(run_id)
+    filtered = apply_filters(df, payload.filters)
+    if filtered.empty:
+        raise HTTPException(status_code=400, detail="No rows match the current filters.")
+    try:
+        return build_custom_chart(
+            filtered,
+            chart_type=payload.chart_type,
+            x_col=payload.x_col,
+            y_col=payload.y_col,
+            group_col=payload.group_col,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/runs/{run_id}/export/clean-csv")
+def export_clean_csv(run_id: str):
+    """Export the cleaned dataset as CSV for Power BI Desktop, Excel, or Tableau."""
+    df, state = _load_clean_df_for_run(run_id)
+    name = Path(state.get("dataset_name", "dataset")).stem
+    csv_bytes = df.to_csv(index=False).encode("utf-8-sig")
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}_cleaned.csv"'},
+    )

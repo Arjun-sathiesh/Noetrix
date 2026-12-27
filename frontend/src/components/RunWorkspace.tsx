@@ -187,21 +187,33 @@ export function RunWorkspace({ runId }: { runId: string }) {
             Back to upload
           </Link>
 
-          <button
-            type="button"
-            onClick={() => void loadData(true)}
-            disabled={loading || refreshing}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#E4E2DA] bg-white px-3.5 py-1.5 text-xs font-medium text-[#18181B] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-[#CBC8BE] active:scale-[0.98] disabled:opacity-60"
-          >
-            <motion.span
-              animate={{ rotate: refreshing ? 360 : 0 }}
-              transition={{ duration: 0.6, ease: "easeInOut" }}
-              className="inline-flex text-[#0F5132]"
+          <div className="flex flex-wrap items-center gap-2.5">
+            {run && (run.stage === "cleaned" || run.stage === "report_ready") && (
+              <Link
+                href={`/runs/${encodeURIComponent(runId)}/dashboard`}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-[#1E40AF]"
+              >
+                <BarChart3 className="h-3.5 w-3.5" />
+                Open BI Dashboard
+              </Link>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void loadData(true)}
+              disabled={loading || refreshing}
+              className="inline-flex items-center gap-2 rounded-lg border border-[#E4E2DA] bg-white px-3.5 py-1.5 text-xs font-medium text-[#18181B] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-[#CBC8BE] active:scale-[0.98] disabled:opacity-60"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-            </motion.span>
-            {refreshing ? "Refreshing…" : "Refresh state"}
-          </button>
+              <motion.span
+                animate={{ rotate: refreshing ? 360 : 0 }}
+                transition={{ duration: 0.6, ease: "easeInOut" }}
+                className="inline-flex text-[#0F5132]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+              </motion.span>
+              {refreshing ? "Refreshing…" : "Refresh state"}
+            </button>
+          </div>
         </div>
 
         {/* Loading Shimmer */}

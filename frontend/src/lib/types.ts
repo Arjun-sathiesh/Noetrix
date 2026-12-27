@@ -180,11 +180,44 @@ export interface ChartItem {
   id: string;
   title: string;
   chart_type: string;
+  category?: string;
   caption: string;
   figure: {
     data: Record<string, unknown>[];
     layout: Record<string, unknown>;
   };
+}
+
+export interface DashboardSlicer {
+  column: string;
+  n_unique: number;
+  options: { value: string; count: number }[];
+}
+
+export interface DashboardMeta {
+  run_id: string;
+  dataset_name: string;
+  total_rows: number;
+  total_columns: number;
+  numeric_columns: string[];
+  all_columns: string[];
+  slicers: DashboardSlicer[];
+}
+
+export interface DashboardSnapshot {
+  total_rows: number;
+  filtered_rows: number;
+  pct_of_total: number;
+  sampled_for_speed?: boolean;
+  numeric_kpis: {
+    column: string;
+    mean: number | null;
+    median: number | null;
+    total: number | null;
+  }[];
+  significant_tests: number;
+  strong_correlations: number;
+  charts: ChartItem[];
 }
 
 export interface ChartsArtifact {

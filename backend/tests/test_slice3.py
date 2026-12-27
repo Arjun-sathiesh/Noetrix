@@ -153,3 +153,56 @@ def test_fastapi_full_8_step_pipeline_and_report_downloads(tmp_path: Path, monke
     assert md_resp.status_code == 200
     assert "text/markdown" in md_resp.headers["content-type"]
     assert "# Noetrix Analytics Report" in md_resp.text
+
+    # Dashboard meta, cross-filtering, custom chart & clean CSV export
+    meta_resp = client.get(f"/runs/{run_id}/dashboard-meta")
+    assert meta_resp.status_code == 200
+    assert meta_resp.json()["total_rows"] == len(df)
+    assert len(meta_resp.json()["slicers"]) >= 1
+
+    q_resp = client.post(
+        f"/runs/{run_id}/dashboard-query",
+        json={"filters": {"segment": ["Enterprise"]}, "max_charts": 20},
+    )
+    assert q_resp.status_code == 200
+    q_data = q_resp.json()
+    assert 0 < q_data["filtered_rows"] < len(df)
+    assert len(q_data["charts"]) >= 1
+
+    custom_resp = client.post(
+        f"/runs/{run_id}/dashboard-custom-chart",
+        json={
+            "chart_type": "scatter",
+            "x_col": "marketing_spend",
+            "y_col": "revenue",
+            "group_col": "segment",
+            "filters": {},
+        },
+    )
+    assert custom_resp.status_code == 200
+    assert custom_resp.json()["category"] == "custom"
+
+    csv_resp = client.get(f"/runs/{run_id}/export/clean-csv")
+    assert csv_resp.status_code == 200
+    assert "text/csv" in csv_resp.headers["content-type"]
+
+
+def test_wide_dataset_generates_more_than_six_charts():
+    rng = np.random.default_rng(7)
+    n = 120
+    data = {f"num_{i}": rng.normal(i * 10, 5, size=n) for i in range(6)}
+    # Make strong correlations
+    data["num_1"] = data["num_0"] * 1.4 + rng.normal(0, 1, size=n)
+    data["num_2"] = -data["num_0"] * 0.9 + rng.normal(0, 1.5, size=n)
+    for i in range(6):
+        data[f"cat_{i}"] = rng.choice(["A", "B", "C", "D"], size=n)
+    df = pd.DataFrame(data)
+    eda = compute_eda(df)
+    stats_res = run_statistical_tests(df)
+    charts = build_charts(df, eda, stats_res, max_charts=20)
+    assert len(charts) > 10
+    assert len(charts) <= 20
+    categories = {c["category"] for c in charts}
+    assert "distribution" in categories
+    assert "categorical" in categories
+    assert "correlation" in categories

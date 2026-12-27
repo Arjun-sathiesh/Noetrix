@@ -1,6 +1,9 @@
 import type {
+  ChartItem,
   ChartsArtifact,
   CleaningOperation,
+  DashboardMeta,
+  DashboardSnapshot,
   EdaArtifact,
   HealthStatus,
   InsightsArtifact,
@@ -117,4 +120,56 @@ export function getReportDownloadUrl(
   format: "report_html" | "report_md"
 ): string {
   return `${API_BASE}/runs/${encodeURIComponent(runId)}/artifacts/${format}`;
+}
+
+export async function getDashboardMeta(runId: string): Promise<DashboardMeta> {
+  const res = await fetch(
+    `${API_BASE}/runs/${encodeURIComponent(runId)}/dashboard-meta`,
+    { cache: "no-store" }
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function queryDashboard(
+  runId: string,
+  filters: Record<string, string[]>,
+  maxCharts = 20
+): Promise<DashboardSnapshot> {
+  const res = await fetch(
+    `${API_BASE}/runs/${encodeURIComponent(runId)}/dashboard-query`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filters, max_charts: maxCharts }),
+    }
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function buildCustomDashboardChart(
+  runId: string,
+  payload: {
+    chart_type: string;
+    x_col: string;
+    y_col?: string;
+    group_col?: string;
+    filters: Record<string, string[]>;
+  }
+): Promise<ChartItem> {
+  const res = await fetch(
+    `${API_BASE}/runs/${encodeURIComponent(runId)}/dashboard-custom-chart`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export function getCleanCsvExportUrl(runId: string): string {
+  return `${API_BASE}/runs/${encodeURIComponent(runId)}/export/clean-csv`;
 }
