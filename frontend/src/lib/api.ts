@@ -1,0 +1,69 @@
+import type {
+  CleaningOperation,
+  HealthStatus,
+  ProfileArtifact,
+  RunState,
+} from "./types";
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
+
+async function parseError(res: Response): Promise<string> {
+  try {
+    const body = await res.json();
+    if (typeof body?.detail === "string") return body.detail;
+  } catch {
+    // ignore JSON parse failure
+  }
+  return `Request failed (${res.status})`;
+}
+
+export async function getHealth(): Promise<HealthStatus> {
+  const res = await fetch(`${API_BASE}/health`, { cache: "no-store" });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function createRun(file: File): Promise<RunState> {
+  const form = new FormData();
+  form.append("file", file);
+  const res = await fetch(`${API_BASE}/runs`, {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function getRun(runId: string): Promise<RunState> {
+  const res = await fetch(`${API_BASE}/runs/${encodeURIComponent(runId)}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function getProfileArtifact(runId: string): Promise<ProfileArtifact> {
+  const res = await fetch(
+    `${API_BASE}/runs/${encodeURIComponent(runId)}/artifacts/profile`,
+    { cache: "no-store" }
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function approveCleaning(
+  runId: string,
+  operations: CleaningOperation[]
+): Promise<RunState> {
+  const res = await fetch(
+    `${API_BASE}/runs/${encodeURIComponent(runId)}/approve-cleaning`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ operations }),
+    }
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
