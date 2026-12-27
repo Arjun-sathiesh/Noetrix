@@ -18,6 +18,15 @@ function getStepState(
   stepId: number,
   stage: string
 ): "done" | "paused" | "upcoming" {
+  if (stage === "report_ready") {
+    return "done";
+  }
+  if (stage === "visualized") {
+    return stepId <= 6 ? "done" : "upcoming";
+  }
+  if (stage === "eda_completed") {
+    return stepId <= 5 ? "done" : "upcoming";
+  }
   if (stage === "cleaned") {
     return stepId <= 3 ? "done" : "upcoming";
   }

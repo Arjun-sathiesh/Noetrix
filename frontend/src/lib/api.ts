@@ -1,8 +1,12 @@
 import type {
+  ChartsArtifact,
   CleaningOperation,
+  EdaArtifact,
   HealthStatus,
+  InsightsArtifact,
   ProfileArtifact,
   RunState,
+  StatsTestsArtifact,
 } from "./types";
 
 const API_BASE =
@@ -66,4 +70,51 @@ export async function approveCleaning(
   );
   if (!res.ok) throw new Error(await parseError(res));
   return res.json();
+}
+
+export async function getEdaArtifact(runId: string): Promise<EdaArtifact> {
+  const res = await fetch(
+    `${API_BASE}/runs/${encodeURIComponent(runId)}/artifacts/eda`,
+    { cache: "no-store" }
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function getStatsTestsArtifact(
+  runId: string
+): Promise<StatsTestsArtifact> {
+  const res = await fetch(
+    `${API_BASE}/runs/${encodeURIComponent(runId)}/artifacts/stats_tests`,
+    { cache: "no-store" }
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function getChartsArtifact(runId: string): Promise<ChartsArtifact> {
+  const res = await fetch(
+    `${API_BASE}/runs/${encodeURIComponent(runId)}/artifacts/charts`,
+    { cache: "no-store" }
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function getInsightsArtifact(
+  runId: string
+): Promise<InsightsArtifact> {
+  const res = await fetch(
+    `${API_BASE}/runs/${encodeURIComponent(runId)}/artifacts/insights`,
+    { cache: "no-store" }
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export function getReportDownloadUrl(
+  runId: string,
+  format: "report_html" | "report_md"
+): string {
+  return `${API_BASE}/runs/${encodeURIComponent(runId)}/artifacts/${format}`;
 }

@@ -179,11 +179,15 @@ def test_langgraph_hitl_pause_and_resume(messy_semicolon_csv: Path, tmp_path: Pa
     graph.update_state(config, {"cleaning_plan": [op.model_dump() for op in ops]})
 
     finished = graph.invoke(None, config=config)
-    assert finished["stage"] == "cleaned"
+    assert finished["stage"] == "report_ready"
     assert finished["cleaning_approved"] is True
     assert finished["hitl_pending"] is None
     assert Path(finished["clean_data_path"]).exists()
     assert any(entry["status"] == "skipped_by_user" for entry in finished["cleaning_log"])
+    assert "eda" in finished["artifact_paths"]
+    assert "stats_tests" in finished["artifact_paths"]
+    assert "charts" in finished["artifact_paths"]
+    assert "report_html" in finished["artifact_paths"]
 
 
 def test_fastapi_end_to_end_upload_artifact_and_approve(
@@ -219,7 +223,7 @@ def test_fastapi_end_to_end_upload_artifact_and_approve(
         json={"operations": data["cleaning_plan"]},
     )
     assert approve_resp.status_code == 200
-    assert approve_resp.json()["stage"] == "cleaned"
+    assert approve_resp.json()["stage"] == "report_ready"
 
     log_resp = client.get(f"/runs/{run_id}/artifacts/cleaning_log")
     assert log_resp.status_code == 200

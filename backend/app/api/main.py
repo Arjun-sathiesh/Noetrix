@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
 from pydantic import BaseModel
 
 from app.core.artifacts import ArtifactStore
@@ -98,7 +99,7 @@ def get_run(run_id: str):
 
 @app.get("/runs/{run_id}/artifacts/{artifact_name}")
 def get_artifact(run_id: str, artifact_name: str):
-    """Fetch a JSON artifact (e.g. profile, cleaning_plan, cleaning_log) for a run."""
+    """Fetch a JSON or report artifact (profile, eda, stats_tests, charts, insights, report_html, report_md)."""
     graph = get_orchestrator()
     snapshot = graph.get_state(_thread_config(run_id))
     if not snapshot or not snapshot.values:
@@ -111,8 +112,22 @@ def get_artifact(run_id: str, artifact_name: str):
             detail=f"Artifact {artifact_name!r} not available for run {run_id!r}.",
         )
 
+    target_path = Path(paths[artifact_name])
+    if artifact_name == "report_html":
+        return Response(
+            content=target_path.read_text(encoding="utf-8"),
+            media_type="text/html; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="noetrix-report-{run_id}.html"'},
+        )
+    if artifact_name == "report_md":
+        return Response(
+            content=target_path.read_text(encoding="utf-8"),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="noetrix-report-{run_id}.md"'},
+        )
+
     store = ArtifactStore()
-    return store.load_json(paths[artifact_name])
+    return store.load_json(target_path)
 
 
 @app.post("/runs/{run_id}/approve-cleaning")

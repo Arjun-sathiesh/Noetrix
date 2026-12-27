@@ -87,6 +87,130 @@ export interface TraceEntry {
   llm_fallback_reason?: string;
 }
 
+export interface NumericSummary {
+  column: string;
+  count: number;
+  mean: number | null;
+  std: number | null;
+  min: number | null;
+  q25: number | null;
+  median: number | null;
+  q75: number | null;
+  max: number | null;
+  iqr: number | null;
+  skewness: number | null;
+  kurtosis: number | null;
+  zeros: number;
+  negatives: number;
+}
+
+export interface CorrelationPair {
+  col_a: string;
+  col_b: string;
+  pearson_r: number | null;
+  spearman_r: number | null;
+  strength: string;
+  direction: string;
+}
+
+export interface EdaArtifact {
+  row_count: number;
+  column_count: number;
+  numeric_columns: string[];
+  categorical_columns: string[];
+  datetime_columns: string[];
+  numeric_summary: NumericSummary[];
+  categorical_summary: {
+    column: string;
+    count: number;
+    n_unique: number;
+    dominant_value: string;
+    dominant_pct: number | null;
+    top_values: Record<string, number>;
+    other_count: number;
+  }[];
+  correlations: {
+    columns: string[];
+    pearson: Record<string, Record<string, number | null>>;
+    spearman: Record<string, Record<string, number | null>>;
+    strong_pairs: CorrelationPair[];
+  };
+}
+
+export interface HypothesisTestResult {
+  test: string;
+  categorical?: string;
+  numeric?: string;
+  col_a?: string;
+  col_b?: string;
+  statistic: number | null;
+  p_value: number | null;
+  significant: boolean;
+  effect_size: number | null;
+  effect_metric: string;
+  effect_label: string;
+  note: string;
+}
+
+export interface NormalityTestResult {
+  test: string;
+  column: string;
+  n: number;
+  statistic: number | null;
+  p_value: number | null;
+  is_normal: boolean;
+  significant: boolean;
+  note: string;
+}
+
+export interface StatsTestsArtifact {
+  alpha: number;
+  summary: {
+    total_tests: number;
+    significant_group_or_assoc_findings: number;
+    non_normal_columns: number;
+  };
+  normality_tests: NormalityTestResult[];
+  ttest_results: HypothesisTestResult[];
+  anova_results: HypothesisTestResult[];
+  chi2_results: HypothesisTestResult[];
+}
+
+export interface ChartItem {
+  id: string;
+  title: string;
+  chart_type: string;
+  caption: string;
+  figure: {
+    data: Record<string, unknown>[];
+    layout: Record<string, unknown>;
+  };
+}
+
+export interface ChartsArtifact {
+  charts: ChartItem[];
+}
+
+export interface GroundingCheck {
+  numbers_checked: number;
+  numbers_verified: number;
+  unverified_numbers: string[];
+  grounding_score_pct: number;
+}
+
+export interface FinalInsights {
+  executive_summary: string;
+  key_insights: string[];
+  anomalies_and_risks: string[];
+  limitations: string[];
+  recommendations: string[];
+}
+
+export interface InsightsArtifact {
+  insights: FinalInsights;
+  grounding_check: GroundingCheck;
+}
+
 export interface RunState {
   run_id: string;
   dataset_name: string;
@@ -117,6 +241,26 @@ export interface RunState {
   cleaning_plan_summary?: string | null;
   cleaning_approved: boolean;
   cleaning_log?: CleaningLogEntry[];
+  eda_summary?: {
+    row_count: number;
+    column_count: number;
+    strong_pairs_count: number;
+    total_tests: number;
+    significant_findings: number;
+  } | null;
+  stats_insight?: {
+    overview: string;
+    key_patterns: string[];
+    notable_tests: string[];
+  } | null;
+  charts_meta?: {
+    id: string;
+    title: string;
+    chart_type: string;
+    caption: string;
+  }[];
+  insights?: FinalInsights | null;
+  grounding_check?: GroundingCheck | null;
   hitl_pending?: {
     gate: string;
     message: string;

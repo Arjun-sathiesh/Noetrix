@@ -49,6 +49,38 @@ class ProfileInsight(BaseModel):
     candidate_target_columns: list[str] = Field(default_factory=list)
 
 
+class StatisticalSummaryInsight(BaseModel):
+    """Structured interpretation produced by Agent 3 (EDA & Stats)."""
+
+    overview: str
+    key_patterns: list[str] = Field(default_factory=list)
+    notable_tests: list[str] = Field(default_factory=list)
+
+
+class ChartCaption(BaseModel):
+    """Title and analytical caption produced by Agent 4 (Visualization)."""
+
+    chart_id: str
+    title: str
+    caption: str
+
+
+class VisualizationPlan(BaseModel):
+    """Structured chart captions returned by Agent 4."""
+
+    captions: list[ChartCaption] = Field(default_factory=list)
+
+
+class FinalInsightsReport(BaseModel):
+    """Grounded insights and recommendations produced by Agent 5."""
+
+    executive_summary: str
+    key_insights: list[str] = Field(default_factory=list)
+    anomalies_and_risks: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+    recommendations: list[str] = Field(default_factory=list)
+
+
 class RunState(TypedDict, total=False):
     """Compact shared state passed across LangGraph agents (never holds raw CSV rows)."""
 
@@ -70,6 +102,13 @@ class RunState(TypedDict, total=False):
     cleaning_plan_summary: str | None
     cleaning_approved: bool
     cleaning_log: list[dict[str, Any]]
+
+    # Slice 3 analytics summaries (heavy arrays live in artifacts/)
+    eda_summary: dict[str, Any] | None
+    stats_insight: dict[str, Any] | None
+    charts_meta: list[dict[str, Any]]
+    insights: dict[str, Any] | None
+    grounding_check: dict[str, Any] | None
 
     # HITL & observability
     hitl_pending: dict[str, Any] | None
