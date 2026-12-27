@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertCircle,
   ArrowLeft,
-  BarChart3,
+  ArrowUpRight,
   CheckCircle2,
   Database,
   Download,
@@ -20,7 +21,6 @@ import {
 } from "lucide-react";
 import {
   approveCleaning,
-  getChartsArtifact,
   getEdaArtifact,
   getInsightsArtifact,
   getProfileArtifact,
@@ -29,7 +29,6 @@ import {
   getStatsTestsArtifact,
 } from "@/lib/api";
 import type {
-  ChartItem,
   CleaningOperation,
   EdaArtifact,
   FinalInsights,
@@ -40,7 +39,6 @@ import type {
 } from "@/lib/types";
 import { CleaningGateCard } from "./CleaningGateCard";
 import { Navbar } from "./Navbar";
-import { PlotlyChartCard } from "./PlotlyChartCard";
 import { ScrollProgressBar } from "./ScrollProgressBar";
 import { StepTracker } from "./StepTracker";
 
@@ -57,11 +55,11 @@ const TABS: { id: TabId; label: string }[] = [
 ];
 
 export function RunWorkspace({ runId }: { runId: string }) {
+  const router = useRouter();
   const [run, setRun] = useState<RunState | null>(null);
   const [profile, setProfile] = useState<ProfileArtifact | null>(null);
   const [eda, setEda] = useState<EdaArtifact | null>(null);
   const [statsTests, setStatsTests] = useState<StatsTestsArtifact | null>(null);
-  const [charts, setCharts] = useState<ChartItem[]>([]);
   const [insights, setInsights] = useState<FinalInsights | null>(null);
   const [grounding, setGrounding] = useState<GroundingCheck | null>(null);
   const [loading, setLoading] = useState(true);
@@ -78,13 +76,6 @@ export function RunWorkspace({ runId }: { runId: string }) {
     if (paths.stats_tests) {
       tasks.push(
         getStatsTestsArtifact(runData.run_id).then((d) => setStatsTests(d)).catch(() => {})
-      );
-    }
-    if (paths.charts) {
-      tasks.push(
-        getChartsArtifact(runData.run_id)
-          .then((d) => setCharts(d.charts || []))
-          .catch(() => {})
       );
     }
     if (paths.insights) {
@@ -187,33 +178,21 @@ export function RunWorkspace({ runId }: { runId: string }) {
             Back to upload
           </Link>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {run && (run.stage === "cleaned" || run.stage === "report_ready") && (
-              <Link
-                href={`/runs/${encodeURIComponent(runId)}/dashboard`}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-[#1E40AF]"
-              >
-                <BarChart3 className="h-3.5 w-3.5" />
-                Open BI Dashboard
-              </Link>
-            )}
-
-            <button
-              type="button"
-              onClick={() => void loadData(true)}
-              disabled={loading || refreshing}
-              className="inline-flex items-center gap-2 rounded-lg border border-[#E4E2DA] bg-white px-3.5 py-1.5 text-xs font-medium text-[#18181B] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-[#CBC8BE] active:scale-[0.98] disabled:opacity-60"
+          <button
+            type="button"
+            onClick={() => void loadData(true)}
+            disabled={loading || refreshing}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#E4E2DA] bg-white px-3.5 py-1.5 text-xs font-medium text-[#18181B] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-[#CBC8BE] active:scale-[0.98] disabled:opacity-60"
+          >
+            <motion.span
+              animate={{ rotate: refreshing ? 360 : 0 }}
+              transition={{ duration: 0.6, ease: "easeInOut" }}
+              className="inline-flex text-[#0F5132]"
             >
-              <motion.span
-                animate={{ rotate: refreshing ? 360 : 0 }}
-                transition={{ duration: 0.6, ease: "easeInOut" }}
-                className="inline-flex text-[#0F5132]"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-              </motion.span>
-              {refreshing ? "Refreshing…" : "Refresh state"}
-            </button>
-          </div>
+              <RefreshCw className="h-3.5 w-3.5" />
+            </motion.span>
+            {refreshing ? "Refreshing…" : "Refresh state"}
+          </button>
         </div>
 
         {/* Loading Shimmer */}
@@ -335,14 +314,23 @@ export function RunWorkspace({ runId }: { runId: string }) {
                     <button
                       key={tab.id}
                       type="button"
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`relative whitespace-nowrap px-4 py-3 text-sm font-medium transition-colors ${
+                      onClick={() => {
+                        if (tab.id === "charts") {
+                          router.push(`/runs/${encodeURIComponent(runId)}/dashboard`);
+                          return;
+                        }
+                        setActiveTab(tab.id);
+                      }}
+                      className={`relative inline-flex items-center gap-1 whitespace-nowrap px-4 py-3 text-sm font-medium transition-colors ${
                         isActive
                           ? "text-[#0F5132]"
                           : "text-[#71717A] hover:text-[#18181B]"
                       }`}
                     >
                       <span>{tab.label}</span>
+                      {tab.id === "charts" && (
+                        <ArrowUpRight className="h-3.5 w-3.5 opacity-70" />
+                      )}
                       {tab.id === "cleaning" &&
                         run.stage === "awaiting_cleaning_approval" && (
                           <span className="ml-2 inline-block h-2 w-2 rounded-full bg-[#B45309]" />
@@ -687,29 +675,6 @@ export function RunWorkspace({ runId }: { runId: string }) {
                           </div>
                         </div>
                       </>
-                    )}
-                  </motion.div>
-                )}
-
-                {activeTab === "charts" && (
-                  <motion.div
-                    key="charts"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.22 }}
-                  >
-                    {charts.length === 0 ? (
-                      <div className="rounded-2xl border border-[#E4E2DA] bg-white px-6 py-12 text-center text-sm text-[#52525B]">
-                        <BarChart3 className="mx-auto mb-2 h-5 w-5 text-[#D95D39]" />
-                        Approve HITL Gate 1 to generate interactive Plotly visualizations.
-                      </div>
-                    ) : (
-                      <div className="grid gap-5 lg:grid-cols-2">
-                        {charts.map((chart) => (
-                          <PlotlyChartCard key={chart.id} chart={chart} />
-                        ))}
-                      </div>
                     )}
                   </motion.div>
                 )}
