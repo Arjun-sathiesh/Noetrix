@@ -16,6 +16,7 @@ from sklearn.metrics import davies_bouldin_score, silhouette_score
 from sklearn.model_selection import KFold, StratifiedKFold, cross_validate
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import LabelEncoder, OneHotEncoder, StandardScaler
+from threadpoolctl import threadpool_limits
 
 from app.ml_registry import get_models_for_task
 
@@ -86,7 +87,14 @@ def _build_preprocessor(X: pd.DataFrame) -> tuple[ColumnTransformer, list[str], 
         cat_pipe = Pipeline(
             [
                 ("imputer", SimpleImputer(strategy="most_frequent")),
-                ("encoder", OneHotEncoder(handle_unknown="ignore", sparse_output=False)),
+                (
+                    "encoder",
+                    OneHotEncoder(
+                        handle_unknown="ignore",
+                        max_categories=16,
+                        sparse_output=False,
+                    ),
+                ),
             ]
         )
         transformers.append(("cat", cat_pipe, cat_cols))
@@ -146,10 +154,10 @@ def run_automl_training(
     # Deduplicate raw rows cleanly if exact duplicates exist
     work = df.drop_duplicates().copy()
 
-    # Cap massive datasets cleanly at 25k rows for interactive AutoML response times
+    # Cap massive datasets cleanly at 6k rows for fast interactive AutoML comparison
     sampled = False
-    if len(work) > 25000:
-        work = work.sample(n=25000, random_state=42)
+    if len(work) > 6000:
+        work = work.sample(n=6000, random_state=42)
         sampled = True
 
     specs = get_models_for_task(task_type)
@@ -251,70 +259,71 @@ def run_automl_training(
 
     scoring, sort_key, higher_is_better = _scoring_config(task_type, primary_metric)
 
-    for spec in specs:
-        if spec.max_rows and len(X) > spec.max_rows:
-            skipped.append(
-                {"model": spec.name, "reason": f"Skipped on {len(X):,} rows (limit {spec.max_rows:,})."}
-            )
-            continue
+    with threadpool_limits(limits=1):
+        for spec in specs:
+            if spec.max_rows and len(X) > spec.max_rows:
+                skipped.append(
+                    {"model": spec.name, "reason": f"Skipped on {len(X):,} rows (limit {spec.max_rows:,})."}
+                )
+                continue
 
-        t0 = time.perf_counter()
-        try:
-            pipe = Pipeline([("preprocessor", preprocessor), ("model", spec.build())])
-            cv_res = cross_validate(
-                pipe,
-                X,
-                y,
-                cv=cv,
-                scoring=scoring,
-                return_train_score=True,
-                n_jobs=1,
-            )
+            t0 = time.perf_counter()
+            try:
+                pipe = Pipeline([("preprocessor", preprocessor), ("model", spec.build())])
+                cv_res = cross_validate(
+                    pipe,
+                    X,
+                    y,
+                    cv=cv,
+                    scoring=scoring,
+                    return_train_score=True,
+                    n_jobs=1,
+                )
 
-            metrics: dict[str, float | None] = {}
-            for m_name in scoring:
-                mean_test = float(np.nanmean(cv_res[f"test_{m_name}"]))
-                if m_name in {"rmse", "mae"}:
-                    mean_test = -mean_test
-                metrics[m_name] = _safe_float(mean_test)
+                metrics: dict[str, float | None] = {}
+                for m_name in scoring:
+                    mean_test = float(np.nanmean(cv_res[f"test_{m_name}"]))
+                    if m_name in {"rmse", "mae"}:
+                        mean_test = -mean_test
+                    metrics[m_name] = _safe_float(mean_test)
 
-            raw_cv = float(np.nanmean(cv_res[f"test_{sort_key}"]))
-            raw_train = float(np.nanmean(cv_res[f"train_{sort_key}"]))
-            if sort_key in {"rmse", "mae"}:
-                cv_val = -raw_cv
-                train_val = -raw_train
-                gap = cv_val - train_val  # positive means worse val error
-                overfit_flag = gap > max(0.15 * abs(train_val), 1e-6)
-            else:
-                cv_val = raw_cv
-                train_val = raw_train
-                gap = train_val - cv_val
-                overfit_flag = gap > 0.12
+                raw_cv = float(np.nanmean(cv_res[f"test_{sort_key}"]))
+                raw_train = float(np.nanmean(cv_res[f"train_{sort_key}"]))
+                if sort_key in {"rmse", "mae"}:
+                    cv_val = -raw_cv
+                    train_val = -raw_train
+                    gap = cv_val - train_val  # positive means worse val error
+                    overfit_flag = gap > max(0.15 * abs(train_val), 1e-6)
+                else:
+                    cv_val = raw_cv
+                    train_val = raw_train
+                    gap = train_val - cv_val
+                    overfit_flag = gap > 0.12
 
-            # Fit final deployable pipeline on full data & persist with joblib
-            pipe.fit(X, y)
-            artifact_path = models_dir / f"{spec.key}.joblib"
-            payload = {"pipeline": pipe, "label_encoder": label_encoder, "task_type": task_type}
-            joblib.dump(payload, artifact_path)
+                # Fit final deployable pipeline on full data & persist with joblib
+                pipe.fit(X, y)
+                artifact_path = models_dir / f"{spec.key}.joblib"
+                payload = {"pipeline": pipe, "label_encoder": label_encoder, "task_type": task_type}
+                joblib.dump(payload, artifact_path)
 
-            leaderboard.append(
-                {
-                    "key": spec.key,
-                    "name": spec.name,
-                    "family": spec.family,
-                    "library": spec.library,
-                    "primary_metric": sort_key,
-                    "cv_score": _safe_float(cv_val),
-                    "train_score": _safe_float(train_val),
-                    "overfit_gap": _safe_float(gap),
-                    "metrics": metrics,
-                    "fit_time_ms": round((time.perf_counter() - t0) * 1000, 1),
-                    "overfitting_warning": bool(overfit_flag),
-                    "artifact_file": f"{spec.key}.joblib",
-                }
-            )
-        except Exception as exc:
-            skipped.append({"model": spec.name, "reason": str(exc)[:140]})
+                leaderboard.append(
+                    {
+                        "key": spec.key,
+                        "name": spec.name,
+                        "family": spec.family,
+                        "library": spec.library,
+                        "primary_metric": sort_key,
+                        "cv_score": _safe_float(cv_val),
+                        "train_score": _safe_float(train_val),
+                        "overfit_gap": _safe_float(gap),
+                        "metrics": metrics,
+                        "fit_time_ms": round((time.perf_counter() - t0) * 1000, 1),
+                        "overfitting_warning": bool(overfit_flag),
+                        "artifact_file": f"{spec.key}.joblib",
+                    }
+                )
+            except Exception as exc:
+                skipped.append({"model": spec.name, "reason": str(exc)[:140]})
 
     leaderboard.sort(
         key=lambda r: (

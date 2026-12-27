@@ -5,7 +5,7 @@ from __future__ import annotations
 from sklearn.ensemble import (
     AdaBoostClassifier,
     ExtraTreesClassifier,
-    GradientBoostingClassifier,
+    HistGradientBoostingClassifier,
     RandomForestClassifier,
 )
 from sklearn.linear_model import LogisticRegression
@@ -26,7 +26,7 @@ def get_classification_models() -> list[ModelSpec]:
             family="Linear",
             library="scikit-learn",
             builder=lambda p: LogisticRegression(**p),
-            default_params={"max_iter": 1000, "random_state": 42},
+            default_params={"max_iter": 250, "random_state": 42},
         ),
         ModelSpec(
             key="decision_tree_cls",
@@ -42,7 +42,7 @@ def get_classification_models() -> list[ModelSpec]:
             family="Ensemble",
             library="scikit-learn",
             builder=lambda p: RandomForestClassifier(**p),
-            default_params={"n_estimators": 150, "random_state": 42, "n_jobs": -1},
+            default_params={"n_estimators": 80, "random_state": 42, "n_jobs": 1},
         ),
         ModelSpec(
             key="extra_trees_cls",
@@ -50,15 +50,20 @@ def get_classification_models() -> list[ModelSpec]:
             family="Ensemble",
             library="scikit-learn",
             builder=lambda p: ExtraTreesClassifier(**p),
-            default_params={"n_estimators": 150, "random_state": 42, "n_jobs": -1},
+            default_params={"n_estimators": 80, "random_state": 42, "n_jobs": 1},
         ),
         ModelSpec(
             key="gradient_boosting_cls",
-            name="Gradient Boosting",
+            name="Hist Gradient Boosting",
             family="Boosting",
             library="scikit-learn",
-            builder=lambda p: GradientBoostingClassifier(**p),
-            default_params={"n_estimators": 100, "random_state": 42},
+            builder=lambda p: HistGradientBoostingClassifier(**p),
+            default_params={
+                "max_iter": 60,
+                "max_depth": 5,
+                "early_stopping": True,
+                "random_state": 42,
+            },
         ),
         ModelSpec(
             key="adaboost_cls",
@@ -66,7 +71,7 @@ def get_classification_models() -> list[ModelSpec]:
             family="Boosting",
             library="scikit-learn",
             builder=lambda p: AdaBoostClassifier(**p),
-            default_params={"n_estimators": 80, "random_state": 42},
+            default_params={"n_estimators": 50, "random_state": 42},
         ),
         ModelSpec(
             key="knn_cls",
@@ -75,7 +80,7 @@ def get_classification_models() -> list[ModelSpec]:
             library="scikit-learn",
             builder=lambda p: KNeighborsClassifier(**p),
             default_params={"n_neighbors": 7},
-            max_rows=15000,
+            max_rows=10000,
         ),
         ModelSpec(
             key="svc",
@@ -84,7 +89,7 @@ def get_classification_models() -> list[ModelSpec]:
             library="scikit-learn",
             builder=lambda p: SVC(**p),
             default_params={"probability": True, "random_state": 42},
-            max_rows=8000,
+            max_rows=4000,
         ),
         ModelSpec(
             key="naive_bayes",
@@ -99,8 +104,13 @@ def get_classification_models() -> list[ModelSpec]:
             family="Neural",
             library="scikit-learn",
             builder=lambda p: MLPClassifier(**p),
-            default_params={"hidden_layer_sizes": (64, 32), "max_iter": 300, "random_state": 42},
-            max_rows=20000,
+            default_params={
+                "hidden_layer_sizes": (32,),
+                "early_stopping": True,
+                "max_iter": 120,
+                "random_state": 42,
+            },
+            max_rows=3000,
         ),
     ]
 

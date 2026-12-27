@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sklearn.ensemble import (
     ExtraTreesRegressor,
-    GradientBoostingRegressor,
+    HistGradientBoostingRegressor,
     RandomForestRegressor,
 )
 from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, Ridge
@@ -63,7 +63,7 @@ def get_regression_models() -> list[ModelSpec]:
             family="Ensemble",
             library="scikit-learn",
             builder=lambda p: RandomForestRegressor(**p),
-            default_params={"n_estimators": 150, "random_state": 42, "n_jobs": -1},
+            default_params={"n_estimators": 100, "random_state": 42, "n_jobs": 1},
         ),
         ModelSpec(
             key="extra_trees_reg",
@@ -71,15 +71,15 @@ def get_regression_models() -> list[ModelSpec]:
             family="Ensemble",
             library="scikit-learn",
             builder=lambda p: ExtraTreesRegressor(**p),
-            default_params={"n_estimators": 150, "random_state": 42, "n_jobs": -1},
+            default_params={"n_estimators": 100, "random_state": 42, "n_jobs": 1},
         ),
         ModelSpec(
             key="gradient_boosting_reg",
-            name="Gradient Boosting",
+            name="Hist Gradient Boosting",
             family="Boosting",
             library="scikit-learn",
-            builder=lambda p: GradientBoostingRegressor(**p),
-            default_params={"n_estimators": 100, "random_state": 42},
+            builder=lambda p: HistGradientBoostingRegressor(**p),
+            default_params={"max_iter": 100, "max_depth": 6, "random_state": 42},
         ),
         ModelSpec(
             key="knn_reg",

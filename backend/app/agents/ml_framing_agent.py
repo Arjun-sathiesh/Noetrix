@@ -115,14 +115,36 @@ def frame_ml_problem(goal: str, summary: dict[str, Any]) -> tuple[dict[str, Any]
             cleaned_excl = [
                 c for c in resp.excluded_columns if c in valid_cols and c != cleaned_target
             ]
+            # Safety guard: ensure binary_cls vs multiclass_cls matches actual target cardinality
+            task_type = resp.task_type
+            metric = resp.metric
+            reasoning = resp.reasoning
+            if cleaned_target and task_type in {"binary_cls", "multiclass_cls"}:
+                col_meta = next(
+                    (c for c in summary.get("columns", []) if c["name"] == cleaned_target),
+                    None,
+                )
+                n_uniq = int(col_meta.get("n_unique") or 0) if col_meta else 0
+                if task_type == "binary_cls" and n_uniq > 2:
+                    task_type = "multiclass_cls"
+                    if metric in {"f1", "roc_auc", "precision", "recall"}:
+                        metric = "f1_macro"
+                    reasoning = (
+                        f"{reasoning} (Auto-adjusted to multiclass_cls with {metric} "
+                        f"because '{cleaned_target}' has {n_uniq} unique classes.)"
+                    )
+                elif task_type == "multiclass_cls" and n_uniq == 2:
+                    task_type = "binary_cls"
+                    if metric == "f1_macro":
+                        metric = "f1"
             spec = MlSpec(
                 goal=goal,
-                task_type=resp.task_type,
+                task_type=task_type,
                 target_column=cleaned_target,
-                metric=resp.metric,
+                metric=metric,
                 cv_folds=resp.cv_folds,
                 excluded_columns=cleaned_excl,
-                reasoning=resp.reasoning,
+                reasoning=reasoning,
                 confirmed=False,
             )
             used_llm = True
