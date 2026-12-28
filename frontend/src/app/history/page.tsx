@@ -240,7 +240,7 @@ export default function HistoryPage() {
                     whileHover={{ y: -3 }}
                     className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E4E2DA] bg-white p-5 shadow-[0_6px_24px_rgba(24,24,27,0.04)] transition-shadow hover:shadow-[0_14px_34px_rgba(24,24,27,0.09)]"
                   >
-                    <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#0F5132] via-[#0F766E] to-[#1D4ED8] opacity-80" />
+                    <div className="absolute inset-x-0 top-0 h-[3px] bg-[#E84A27]" />
 
                     <div>
                       <div className="flex items-start justify-between gap-2">

@@ -317,7 +317,7 @@ export function TuningExplainPanel({
                         initial={{ width: 0 }}
                         animate={{ width: `${widthPct}%` }}
                         transition={{ delay: idx * 0.04, duration: 0.45 }}
-                        className="h-full rounded-full bg-gradient-to-r from-[#0F5132] via-[#0F766E] to-[#D95D39]"
+                        className="h-full rounded-full bg-[#E84A27]"
                       />
                     </div>
                     <span className="col-span-2 text-right font-mono text-[11px] text-[#52525B]">

@@ -21,19 +21,9 @@ const SCHEMA_ROWS = [
 
 export function AnimatedHeroVisual() {
   return (
-    <div className="relative mx-auto w-full overflow-hidden rounded-3xl border border-[#E4E2DA] bg-white p-4 shadow-[0_28px_80px_rgba(24,24,27,0.09)] sm:p-6">
-      {/* Subtle top-bar studio gradient accent strip */}
-      <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#0F5132] via-[#0F766E] via-[#1D4ED8] to-[#D95D39]" />
-
-      {/* Decorative ambient color dots */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#10B981]/12 blur-2xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-16 -left-10 h-44 w-44 rounded-full bg-[#D95D39]/10 blur-2xl"
-      />
+    <div className="relative mx-auto w-full overflow-hidden rounded-3xl border-2 border-[#111111] bg-white p-4 shadow-[8px_8px_0px_#DFDDD4] sm:p-6">
+      {/* Crisp solid vermilion accent strip — ZERO gradients */}
+      <div className="absolute inset-x-0 top-0 h-1.5 bg-[#E84A27]" />
 
       {/* Window Chrome */}
       <div className="relative z-10 mb-5 flex items-center justify-between border-b border-[#EFECE4] pb-3.5">
@@ -54,13 +44,8 @@ export function AnimatedHeroVisual() {
 
       {/* Main Studio Grid */}
       <div className="relative z-10 grid gap-4 md:grid-cols-12">
-        {/* Left: Live Schema Ledger with Scan Beam */}
-        <div className="relative overflow-hidden rounded-2xl border border-[#EAE7DE] bg-[#FAF9F7] p-4 md:col-span-5">
-          {/* Animated sweeping scan beam */}
-          <div
-            aria-hidden="true"
-            className="animate-scan-beam pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-transparent via-[#10B981]/14 to-transparent"
-          />
+        {/* Left: Live Schema Ledger */}
+        <div className="relative overflow-hidden rounded-2xl border border-[#DFDDD4] bg-[#F6F5F0] p-4 md:col-span-5">
 
           <div className="mb-3 flex items-center justify-between">
             <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
@@ -114,21 +99,9 @@ export function AnimatedHeroVisual() {
             </div>
 
             <svg viewBox="0 0 360 96" className="h-24 w-full" aria-hidden="true">
-              <defs>
-                <linearGradient id="heroAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10B981" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
-                </linearGradient>
-                <linearGradient id="heroStrokeGrad" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#1D4ED8" />
-                  <stop offset="50%" stopColor="#0F766E" />
-                  <stop offset="100%" stopColor="#10B981" />
-                </linearGradient>
-              </defs>
-
               <motion.path
                 d="M8 76 C 56 68, 84 52, 128 56 C 174 60, 198 30, 246 34 C 288 37, 314 14, 352 10 L352 92 L8 92 Z"
-                fill="url(#heroAreaGrad)"
+                fill="#FEF0EC"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.7, duration: 0.6 }}
@@ -136,8 +109,8 @@ export function AnimatedHeroVisual() {
               <motion.path
                 d="M8 76 C 56 68, 84 52, 128 56 C 174 60, 198 30, 246 34 C 288 37, 314 14, 352 10"
                 fill="none"
-                stroke="url(#heroStrokeGrad)"
-                strokeWidth="3"
+                stroke="#E84A27"
+                strokeWidth="3.2"
                 strokeLinecap="round"
                 initial={{ pathLength: 0 }}
                 animate={{ pathLength: 1 }}

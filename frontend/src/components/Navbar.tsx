@@ -45,30 +45,30 @@ export function Navbar() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E2E8F0]/80 bg-[#FBFBF9]/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-[#DFDDD4] bg-[#F6F5F0]/92 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
         <Link href="/" className="group flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#2563EB] via-[#4338CA] to-[#E11D48] text-xs font-bold tracking-tight text-white shadow-[0_4px_14px_rgba(37,99,235,0.28)] transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-[#111111] bg-[#E84A27] text-xs font-bold tracking-tight text-white shadow-[2px_2px_0px_#111111] transition-transform duration-200 group-hover:-translate-y-0.5">
             N
           </div>
-          <span className="text-[15px] font-semibold tracking-tight text-[#0F172A]">
+          <span className="text-[15px] font-bold tracking-tight text-[#111111]">
             Noetrix
           </span>
-          <span className="hidden rounded-full border border-[#C7D2FE] bg-[#EEF2FF] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#4338CA] sm:inline-block">
+          <span className="hidden rounded-full border border-[#DFDDD4] bg-white px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#444440] sm:inline-block">
             Analytics OS
           </span>
         </Link>
 
-        <nav className="flex items-center gap-3 text-sm text-[#475569] sm:gap-5">
+        <nav className="flex items-center gap-3 text-sm text-[#444440] sm:gap-5">
           <Link
             href="/#how-it-works"
-            className="hidden transition-colors hover:text-[#2563EB] md:inline-block"
+            className="hidden font-medium transition-colors hover:text-[#E84A27] md:inline-block"
           >
             How it works
           </Link>
           <Link
             href="/#pipeline"
-            className="hidden transition-colors hover:text-[#2563EB] md:inline-block"
+            className="hidden font-medium transition-colors hover:text-[#E84A27] md:inline-block"
           >
             9 Agents
           </Link>
@@ -76,17 +76,17 @@ export function Navbar() {
             <>
               <Link
                 href="/workspace"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] transition hover:text-[#1D4ED8]"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E84A27] transition hover:text-[#C93A1B]"
               >
                 <LayoutDashboard className="h-3.5 w-3.5" />
                 <span>Workspace</span>
               </Link>
               <Link
                 href="/history"
-                className="hidden items-center gap-1.5 text-xs font-medium text-[#475569] transition hover:text-[#0F172A] sm:inline-flex"
+                className="hidden items-center gap-1.5 text-xs font-medium text-[#444440] transition hover:text-[#111111] sm:inline-flex"
               >
                 <History className="h-3.5 w-3.5" />
-                <span>History</span>
+                <span>My Datasets</span>
               </Link>
             </>
           )}
@@ -95,15 +95,15 @@ export function Navbar() {
             type="button"
             onClick={() => void checkHealth()}
             title="Refresh backend connection status"
-            className="hidden items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] shadow-sm transition hover:border-[#CBD5E1] active:scale-[0.98] sm:inline-flex"
+            className="hidden items-center gap-2 rounded-full border border-[#DFDDD4] bg-white px-3 py-1.5 text-xs font-medium text-[#111111] transition hover:border-[#111111] active:scale-[0.98] sm:inline-flex"
           >
             <span
               className={`h-2 w-2 rounded-full ${
                 offline
-                  ? "bg-[#E11D48]"
+                  ? "bg-[#E84A27]"
                   : health
-                  ? "bg-[#0D9488] animate-pulse-soft"
-                  : "bg-[#94A3B8]"
+                  ? "bg-[#15803D] animate-pulse-soft"
+                  : "bg-[#A1A1AA]"
               }`}
             />
             <span className="font-mono text-[10px]">
@@ -118,7 +118,7 @@ export function Navbar() {
             <motion.span
               animate={{ rotate: checking ? 360 : 0 }}
               transition={{ duration: 0.55, ease: "easeInOut" }}
-              className="inline-flex text-[#64748B]"
+              className="inline-flex text-[#71716A]"
             >
               <RefreshCw className="h-3 w-3" />
             </motion.span>
@@ -128,9 +128,9 @@ export function Navbar() {
             <div className="flex items-center gap-2">
               <Link
                 href="/workspace"
-                className="inline-flex items-center gap-2 rounded-full border border-[#C7D2FE] bg-[#EEF2FF] px-2.5 py-1 text-xs font-semibold text-[#4338CA] transition hover:bg-[#E0E7FF]"
+                className="inline-flex items-center gap-2 rounded-full border border-[#111111] bg-white px-2.5 py-1 text-xs font-semibold text-[#111111] transition hover:bg-[#FEF0EC]"
               >
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-[#2563EB] to-[#4338CA] text-[10px] font-bold text-white">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#E84A27] text-[10px] font-bold text-white">
                   {user.name.slice(0, 1).toUpperCase()}
                 </span>
                 <span className="hidden max-w-[90px] truncate sm:inline">
@@ -141,19 +141,21 @@ export function Navbar() {
                 type="button"
                 onClick={() => void logout()}
                 title="Sign out"
-                className="rounded-full border border-[#E2E8F0] bg-white p-1.5 text-[#64748B] transition hover:border-[#FECDD3] hover:text-[#E11D48]"
+                className="rounded-full border border-[#DFDDD4] bg-white p-1.5 text-[#71716A] transition hover:border-[#E84A27] hover:text-[#E84A27]"
               >
                 <LogOut className="h-3.5 w-3.5" />
               </button>
             </div>
           ) : (
-            <Link
-              href="/login"
-              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#2563EB] to-[#4338CA] px-4 py-1.5 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(37,99,235,0.28)] transition hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98]"
-            >
-              <span>Log in</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            <motion.div whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}>
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#111111] bg-[#E84A27] px-4 py-1.5 text-xs font-semibold text-white shadow-[2px_2px_0px_#111111] transition hover:bg-[#C93A1B]"
+              >
+                <span>Log in</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </motion.div>
           )}
         </nav>
       </div>

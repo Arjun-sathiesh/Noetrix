@@ -475,7 +475,7 @@ export function AutoMlPanel({ runId, columns, onUpdated }: AutoMlPanelProps) {
             <motion.div
               animate={{ width: `${progressPct}%` }}
               transition={{ duration: 0.35, ease: "easeOut" }}
-              className="h-full rounded-full bg-gradient-to-r from-[#0F5132] via-[#0F766E] to-[#1D4ED8]"
+              className="h-full rounded-full bg-[#E84A27]"
             />
           </div>
 

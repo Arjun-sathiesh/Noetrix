@@ -155,7 +155,7 @@ export default function WorkspaceHubPage() {
                       spotlightColor="rgba(37, 99, 235, 0.12)"
                       className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_6px_22px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_14px_34px_rgba(37,99,235,0.1)]"
                     >
-                      <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#2563EB] via-[#0D9488] to-[#E11D48]" />
+                      <div className="absolute inset-x-0 top-0 h-[3px] bg-[#E84A27]" />
                       <div>
                         <div className="flex items-center justify-between gap-2">
                           <span

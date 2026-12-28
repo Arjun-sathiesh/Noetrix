@@ -120,27 +120,15 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FBFBF9] lg:grid lg:grid-cols-12">
-      {/* Left Animated Editorial Studio Showcase */}
-      <div className="relative hidden overflow-hidden bg-gradient-to-br from-[#0F172A] via-[#1E1B4B] to-[#1D4ED8] p-12 text-white lg:col-span-6 lg:flex lg:flex-col lg:justify-between">
-        {/* Ambient animated studio orbs */}
-        <motion.div
-          animate={{ x: [0, 18, 0], y: [0, -14, 0] }}
-          transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
-          className="pointer-events-none absolute -top-24 right-0 h-80 w-80 rounded-full bg-[#0D9488]/25 blur-3xl"
-        />
-        <motion.div
-          animate={{ x: [0, -22, 0], y: [0, 18, 0] }}
-          transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }}
-          className="pointer-events-none absolute -bottom-24 -left-10 h-80 w-80 rounded-full bg-[#E11D48]/25 blur-3xl"
-        />
-
+    <div className="min-h-screen bg-[#F6F5F0] lg:grid lg:grid-cols-12">
+      {/* Left Flat Solid Editorial Studio Showcase — ZERO Gradients */}
+      <div className="relative hidden overflow-hidden bg-[#111111] p-12 text-white lg:col-span-6 lg:flex lg:flex-col lg:justify-between">
         <div className="relative z-10 flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#2563EB] to-[#E11D48] text-sm font-bold text-white shadow-md">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#E84A27] text-sm font-bold text-white">
               N
             </div>
-            <span className="text-lg font-semibold tracking-tight">Noetrix</span>
+            <span className="text-lg font-bold tracking-tight">Noetrix</span>
           </Link>
           <span className="rounded-full border border-white/25 bg-white/10 px-3 py-1 font-mono text-[10px] uppercase tracking-widest backdrop-blur">
             Multi-Agent Studio
@@ -155,7 +143,7 @@ export default function LoginPage() {
             className="font-serif text-5xl leading-[1.06] tracking-tight"
           >
             Your datasets, dashboards &amp; models—{" "}
-            <span className="italic text-[#A7F3D0]">saved forever.</span>
+            <span className="italic text-[#E84A27]">saved forever.</span>
           </motion.h1>
           <p className="text-sm leading-relaxed text-white/80">
             Sign in to keep a private history of every uploaded file, resume
@@ -406,7 +394,7 @@ export default function LoginPage() {
                 whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.99 }}
                 disabled={submitting}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#4338CA] py-3 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(37,99,235,0.25)] transition hover:brightness-110 disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#111111] bg-[#E84A27] py-3 text-sm font-semibold text-white shadow-[3px_3px_0px_#111111] transition hover:bg-[#C93A1B] disabled:opacity-60"
               >
                 {submitting ? (
                   <>

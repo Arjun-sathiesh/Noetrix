@@ -161,7 +161,7 @@ export function UploadDropzone() {
           whileTap={selectedFile && !uploading ? { scale: 0.98 } : {}}
           disabled={!selectedFile || uploading}
           onClick={() => void handleLaunch()}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#4338CA] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(37,99,235,0.24)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:from-[#CBD5E1] disabled:to-[#CBD5E1] disabled:shadow-none"
+          className="inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#111111] bg-[#E84A27] px-5 py-2.5 text-sm font-semibold text-white shadow-[3px_3px_0px_#111111] transition hover:bg-[#C93A1B] disabled:cursor-not-allowed disabled:border-[#DFDDD4] disabled:bg-[#DFDDD4] disabled:text-[#71716A] disabled:shadow-none"
         >
           {uploading ? (
             <>

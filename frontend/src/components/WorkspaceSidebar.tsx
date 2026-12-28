@@ -73,17 +73,17 @@ export function WorkspaceSidebar({ activeRunId }: WorkspaceSidebarProps) {
       }`}
     >
       {/* Top Brand Header */}
-      <div className="flex h-16 items-center justify-between border-b border-[#E2E8F0] px-4">
+      <div className="flex h-16 items-center justify-between border-b border-[#DFDDD4] px-4">
         <Link href="/workspace" className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#2563EB] via-[#4338CA] to-[#E11D48] text-xs font-bold text-white shadow-sm">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-2 border-[#111111] bg-[#E84A27] text-xs font-bold text-white shadow-[2px_2px_0px_#111111]">
             N
           </div>
           {!collapsed && (
             <div className="truncate">
-              <p className="text-sm font-semibold tracking-tight text-[#0F172A]">
+              <p className="text-sm font-bold tracking-tight text-[#111111]">
                 Noetrix
               </p>
-              <p className="font-mono text-[9px] uppercase tracking-wider text-[#64748B]">
+              <p className="font-mono text-[9px] uppercase tracking-wider text-[#71716A]">
                 Analytics OS
               </p>
             </div>
@@ -108,7 +108,7 @@ export function WorkspaceSidebar({ activeRunId }: WorkspaceSidebarProps) {
         {/* Primary CTA */}
         <Link
           href="/workspace#upload"
-          className={`flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#4338CA] py-2.5 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(37,99,235,0.22)] transition hover:brightness-110 ${
+          className={`flex items-center justify-center gap-2 rounded-xl border-2 border-[#111111] bg-[#E84A27] py-2.5 text-xs font-semibold text-white shadow-[3px_3px_0px_#111111] transition hover:bg-[#C93A1B] ${
             collapsed ? "px-2" : "px-3.5"
           }`}
         >
@@ -136,8 +136,8 @@ export function WorkspaceSidebar({ activeRunId }: WorkspaceSidebarProps) {
                   href={item.href}
                   className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
                     active
-                      ? "bg-[#EEF2FF] text-[#2563EB]"
-                      : "text-[#475569] hover:bg-[#E2E8F0]/50 hover:text-[#0F172A]"
+                      ? "bg-[#FEF0EC] font-semibold text-[#E84A27]"
+                      : "text-[#444440] hover:bg-[#ECEAE2] hover:text-[#111111]"
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
@@ -253,7 +253,7 @@ export function WorkspaceSidebar({ activeRunId }: WorkspaceSidebarProps) {
             <div className="flex min-w-0 items-center gap-2">
               <motion.div
                 whileHover={{ scale: 1.06 }}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2563EB] to-[#4338CA] text-xs font-bold text-white"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#111111] text-xs font-bold text-white"
               >
                 {user.name.slice(0, 1).toUpperCase()}
               </motion.div>

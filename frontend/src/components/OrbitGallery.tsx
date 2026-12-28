@@ -274,18 +274,8 @@ export function OrbitGallery() {
   return (
     <section
       ref={sectionRef}
-      className="relative mx-auto max-w-6xl overflow-hidden border-t border-[#E4E2DA] px-6 py-24"
+      className="relative mx-auto max-w-6xl overflow-hidden border-t border-[#DFDDD4] px-6 py-24"
     >
-      {/* Subtle warm colorful studio backdrop halos */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-10 left-1/4 h-72 w-72 rounded-full bg-[#10B981]/10 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 right-1/4 h-72 w-72 rounded-full bg-[#D95D39]/10 blur-3xl"
-      />
-
       <div className="relative z-10 mx-auto mb-10 max-w-2xl text-center">
         <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#0F766E]">
           Live artifact orbit
