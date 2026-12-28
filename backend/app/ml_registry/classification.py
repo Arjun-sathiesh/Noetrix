@@ -88,8 +88,8 @@ def get_classification_models() -> list[ModelSpec]:
             family="Kernel",
             library="scikit-learn",
             builder=lambda p: SVC(**p),
-            default_params={"probability": True, "random_state": 42},
-            max_rows=4000,
+            default_params={"probability": True, "cache_size": 500, "random_state": 42},
+            max_rows=10000,
         ),
         ModelSpec(
             key="naive_bayes",
@@ -110,7 +110,7 @@ def get_classification_models() -> list[ModelSpec]:
                 "max_iter": 120,
                 "random_state": 42,
             },
-            max_rows=3000,
+            max_rows=10000,
         ),
     ]
 

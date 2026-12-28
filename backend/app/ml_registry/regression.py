@@ -96,7 +96,8 @@ def get_regression_models() -> list[ModelSpec]:
             family="Kernel",
             library="scikit-learn",
             builder=lambda p: SVR(**p),
-            max_rows=8000,
+            default_params={"cache_size": 500},
+            max_rows=10000,
         ),
         ModelSpec(
             key="mlp_reg",

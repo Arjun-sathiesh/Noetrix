@@ -41,7 +41,7 @@ def get_clustering_models() -> list[ModelSpec]:
             library="scikit-learn",
             builder=lambda p: AgglomerativeClustering(**p),
             default_params={"n_clusters": 3},
-            max_rows=5000,
+            max_rows=10000,
         ),
         ModelSpec(
             key="gmm_3",
@@ -59,6 +59,6 @@ def get_clustering_models() -> list[ModelSpec]:
             library="scikit-learn",
             builder=lambda p: DBSCAN(**p),
             default_params={"eps": 0.9, "min_samples": 5},
-            max_rows=5000,
+            max_rows=10000,
         ),
     ]

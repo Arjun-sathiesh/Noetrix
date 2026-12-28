@@ -697,6 +697,22 @@ export function AutoMlPanel({ runId, columns, onUpdated }: AutoMlPanelProps) {
             </div>
           )}
 
+          {output.results.skipped_models.length > 0 && (
+            <div className="rounded-2xl border border-[#E4E2DA] bg-[#FAF9F7] p-4 text-xs text-[#52525B]">
+              <p className="font-semibold text-[#18181B]">
+                Skipped Models ({output.results.skipped_models.length})
+              </p>
+              <ul className="mt-1.5 list-disc space-y-1 pl-4">
+                {output.results.skipped_models.map((s, idx) => (
+                  <li key={idx}>
+                    <span className="font-medium text-[#18181B]">{s.model}:</span>{" "}
+                    {s.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Slice 5: HITL Gate 3 — Optuna Tuning & Explainability */}
           <TuningExplainPanel
             runId={runId}
