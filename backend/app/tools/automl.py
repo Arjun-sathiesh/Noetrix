@@ -18,6 +18,7 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.base import clone
+from sklearn.cluster import KMeans
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import (
@@ -186,6 +187,70 @@ def _compute_metrics(
     return {}
 
 
+def _select_top3_elbow_ks(
+    X_mat: np.ndarray,
+    k_min: int = 2,
+    k_max: int = 10,
+) -> tuple[list[int], list[dict[str, Any]]]:
+    """
+    Automatic Elbow Method (max perpendicular distance to chord / Kneedle heuristic).
+    Sweeps k in [k_min..k_max], returns the top 3 candidate k values and the full curve.
+    """
+    n_samples = int(X_mat.shape[0])
+    upper = min(k_max, n_samples - 1)
+    if upper < k_min:
+        return [2], []
+
+    ks = list(range(k_min, upper + 1))
+    inertias: list[float] = []
+
+    # Use a quick subsample for elbow sweep if dataset is huge (>4k rows) for snappy UX
+    sweep_mat = X_mat
+    if n_samples > 4000:
+        rng = np.random.default_rng(42)
+        sweep_mat = X_mat[rng.choice(n_samples, size=4000, replace=False)]
+
+    with threadpool_limits(limits=1):
+        for k in ks:
+            km = KMeans(n_clusters=k, n_init=5, random_state=42)
+            km.fit(sweep_mat)
+            inertias.append(float(km.inertia_))
+
+    # Normalize k and inertia to [0, 1] and compute distance from line joining endpoints
+    k_arr = np.array(ks, dtype=float)
+    i_arr = np.array(inertias, dtype=float)
+    k_norm = (k_arr - k_arr[0]) / max(float(k_arr[-1] - k_arr[0]), 1e-9)
+    i_span = float(i_arr.max() - i_arr.min())
+    i_norm = (i_arr - i_arr.min()) / max(i_span, 1e-9)
+
+    p1 = np.array([k_norm[0], i_norm[0]])
+    p2 = np.array([k_norm[-1], i_norm[-1]])
+    line_vec = p2 - p1
+    line_len = max(float(np.linalg.norm(line_vec)), 1e-9)
+
+    distances: list[float] = []
+    for kn, ino in zip(k_norm, i_norm):
+        pt = np.array([kn, ino])
+        rel = pt - p1
+        dist = float(abs(line_vec[0] * rel[1] - line_vec[1] * rel[0]) / line_len)
+        distances.append(dist)
+
+    ranked_indices = sorted(range(len(ks)), key=lambda idx: distances[idx], reverse=True)
+    top3_ks = [ks[idx] for idx in ranked_indices[: min(3, len(ks))]]
+    top3_set = set(top3_ks)
+
+    curve = [
+        {
+            "k": int(k),
+            "inertia": _safe_float(iner, 2),
+            "elbow_distance": _safe_float(dist, 4),
+            "selected": k in top3_set,
+        }
+        for k, iner, dist in zip(ks, inertias, distances)
+    ]
+    return top3_ks, curve
+
+
 def _emit(cb: ProgressCallback | None, event: dict[str, Any]) -> None:
     if cb is not None:
         cb(event)
@@ -251,8 +316,84 @@ def run_automl_training(
         if X_mat.shape[0] < 6:
             raise ValueError("Clustering requires at least 6 usable rows.")
 
+        # Automatically select the 3 best k values using the Elbow Method (no user guessing!)
+        _emit(
+            on_progress,
+            {
+                "type": "fold_prep",
+                "message": "Running automatic Elbow Method sweep (k=2..10) to pick top 3 k values…",
+            },
+        )
+        elbow_ks, elbow_curve = _select_top3_elbow_ks(X_mat, k_min=2, k_max=10)
+        best_elbow_k = elbow_ks[0]
+
+        # Build dynamic model list using the agent-chosen elbow k values
+        from app.ml_registry.base import ModelSpec
+        from sklearn.cluster import AgglomerativeClustering, DBSCAN
+        from sklearn.mixture import GaussianMixture
+
+        dynamic_specs: list[ModelSpec] = [
+            ModelSpec(
+                key=f"kmeans_{k}",
+                name=f"K-Means (k={k}, elbow)",
+                family="Centroid",
+                library="scikit-learn",
+                builder=lambda p, _k=k: KMeans(**p),
+                default_params={"n_clusters": k, "n_init": 10, "random_state": 42},
+            )
+            for k in elbow_ks
+        ]
+        dynamic_specs.extend(
+            [
+                ModelSpec(
+                    key=f"agglomerative_{best_elbow_k}",
+                    name=f"Agglomerative (k={best_elbow_k}, elbow #1)",
+                    family="Hierarchical",
+                    library="scikit-learn",
+                    builder=lambda p: AgglomerativeClustering(**p),
+                    default_params={"n_clusters": best_elbow_k},
+                    max_rows=10000,
+                ),
+                ModelSpec(
+                    key=f"gmm_{best_elbow_k}",
+                    name=f"Gaussian Mixture (k={best_elbow_k}, elbow #1)",
+                    family="Probabilistic",
+                    library="scikit-learn",
+                    builder=lambda p: GaussianMixture(**p),
+                    default_params={"n_components": best_elbow_k, "random_state": 42},
+                    max_rows=15000,
+                ),
+                ModelSpec(
+                    key="dbscan",
+                    name="DBSCAN",
+                    family="Density",
+                    library="scikit-learn",
+                    builder=lambda p: DBSCAN(**p),
+                    default_params={"eps": 0.9, "min_samples": 5},
+                    max_rows=10000,
+                ),
+            ]
+        )
+
+        # Re-emit start queue with dynamic elbow models
+        _emit(
+            on_progress,
+            {
+                "type": "start",
+                "preset": preset_name,
+                "total_models": len(dynamic_specs),
+                "cv_rows": int(len(cv_work)),
+                "total_rows": total_available_rows,
+                "sampled": sampled,
+                "models": [
+                    {"key": s.key, "name": s.name, "family": s.family}
+                    for s in dynamic_specs
+                ],
+            },
+        )
+
         with threadpool_limits(limits=1):
-            for idx, spec in enumerate(specs, start=1):
+            for idx, spec in enumerate(dynamic_specs, start=1):
                 if spec.max_rows and len(X) > spec.max_rows:
                     skip_info = {
                         "model": spec.name,
@@ -261,7 +402,7 @@ def run_automl_training(
                     skipped.append(skip_info)
                     _emit(
                         on_progress,
-                        {"type": "model_skipped", "index": idx, "total": len(specs), **skip_info},
+                        {"type": "model_skipped", "index": idx, "total": len(dynamic_specs), **skip_info},
                     )
                     continue
                 _emit(
@@ -269,7 +410,7 @@ def run_automl_training(
                     {
                         "type": "model_started",
                         "index": idx,
-                        "total": len(specs),
+                        "total": len(dynamic_specs),
                         "key": spec.key,
                         "name": spec.name,
                         "family": spec.family,
@@ -285,7 +426,7 @@ def run_automl_training(
                         skipped.append(skip_info)
                         _emit(
                             on_progress,
-                            {"type": "model_skipped", "index": idx, "total": len(specs), **skip_info},
+                            {"type": "model_skipped", "index": idx, "total": len(dynamic_specs), **skip_info},
                         )
                         continue
                     sil = _safe_float(silhouette_score(X_mat, labels))
@@ -313,14 +454,14 @@ def run_automl_training(
                     leaderboard.append(entry)
                     _emit(
                         on_progress,
-                        {"type": "model_done", "index": idx, "total": len(specs), "entry": entry},
+                        {"type": "model_done", "index": idx, "total": len(dynamic_specs), "entry": entry},
                     )
                 except Exception as exc:
                     skip_info = {"model": spec.name, "reason": str(exc)[:140]}
                     skipped.append(skip_info)
                     _emit(
                         on_progress,
-                        {"type": "model_skipped", "index": idx, "total": len(specs), **skip_info},
+                        {"type": "model_skipped", "index": idx, "total": len(dynamic_specs), **skip_info},
                     )
 
         leaderboard.sort(
@@ -338,6 +479,8 @@ def run_automl_training(
             "winner_refit_rows": int(len(X)),
             "sampled_for_speed": sampled,
             "features_used": {"numeric": num_cols, "categorical": cat_cols},
+            "elbow_k_values": elbow_ks,
+            "elbow_curve": elbow_curve,
             "best_model": leaderboard[0] if leaderboard else None,
             "leaderboard": leaderboard,
             "skipped_models": skipped,

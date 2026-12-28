@@ -121,6 +121,13 @@ def test_automl_binary_cls_regression_and_clustering(tmp_path: Path):
     )
     assert len(clu_res["leaderboard"]) >= 3
     assert clu_res["best_model"]["primary_metric"] == "silhouette"
+    assert len(clu_res["elbow_k_values"]) == 3
+    assert len(set(clu_res["elbow_k_values"])) == 3
+    assert len(clu_res["elbow_curve"]) >= 5
+    # Verify K-Means silhouette score was computed for each elbow-selected k
+    km_keys = {m["key"] for m in clu_res["leaderboard"] if m["key"].startswith("kmeans_")}
+    for k in clu_res["elbow_k_values"]:
+        assert f"kmeans_{k}" in km_keys
 
 
 def test_fastapi_automl_frame_train_and_model_download(tmp_path: Path, monkeypatch):

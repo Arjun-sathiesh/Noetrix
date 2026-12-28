@@ -617,6 +617,76 @@ export function AutoMlPanel({ runId, columns, onUpdated }: AutoMlPanelProps) {
             )}
           </div>
 
+          {output.results.elbow_curve && output.results.elbow_curve.length > 0 && (
+            <div className="rounded-2xl border border-[#BFD4FF] bg-[#EAF1FF]/55 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-semibold text-[#18181B]">
+                    Elbow Method — Automatic Top-3 <code className="font-mono">k</code> Selection
+                  </h4>
+                  <p className="mt-0.5 text-xs text-[#52525B]">
+                    Agent swept <code className="font-mono">k=2..10</code> using inertia curvature and automatically evaluated Silhouette Scores for the 3 best candidates.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(output.results.elbow_k_values || []).map((kVal, idx) => (
+                    <span
+                      key={kVal}
+                      className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                        idx === 0
+                          ? "bg-[#0F5132] text-white"
+                          : "border border-[#BFD4FF] bg-white text-[#1D4ED8]"
+                      }`}
+                    >
+                      k={kVal} {idx === 0 ? "(#1 elbow)" : ""}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-4 flex h-28 items-end gap-2">
+                {(() => {
+                  const curve = output.results.elbow_curve || [];
+                  const maxInertia = Math.max(
+                    ...curve.map((p) => p.inertia || 0),
+                    1
+                  );
+                  return curve.map((pt) => {
+                    const hPct = Math.max(
+                      12,
+                      Math.round(((pt.inertia || 0) / maxInertia) * 100)
+                    );
+                    return (
+                      <div
+                        key={pt.k}
+                        className="flex flex-1 flex-col items-center gap-1"
+                        title={`k=${pt.k} · inertia=${pt.inertia} · elbow_dist=${pt.elbow_distance}`}
+                      >
+                        <div
+                          style={{ height: `${hPct}%` }}
+                          className={`w-full rounded-t-md transition-all ${
+                            pt.selected
+                              ? "bg-[#0F5132]"
+                              : "bg-[#93C5FD]"
+                          }`}
+                        />
+                        <span
+                          className={`font-mono text-[10px] ${
+                            pt.selected
+                              ? "font-bold text-[#0F5132]"
+                              : "text-[#52525B]"
+                          }`}
+                        >
+                          {pt.k}
+                        </span>
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          )}
+
           <div className="overflow-hidden rounded-2xl border border-[#E4E2DA] bg-white">
             <div className="border-b border-[#EFECE4] px-6 py-4">
               <h4 className="text-sm font-semibold text-[#18181B]">

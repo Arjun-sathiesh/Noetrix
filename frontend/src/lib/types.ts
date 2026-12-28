@@ -264,6 +264,13 @@ export interface AutoMlResponse {
     winner_refit_rows?: number;
     sampled_for_speed?: boolean;
     features_used: { numeric: string[]; categorical: string[] };
+    elbow_k_values?: number[];
+    elbow_curve?: {
+      k: number;
+      inertia: number | null;
+      elbow_distance: number | null;
+      selected: boolean;
+    }[];
     best_model: LeaderboardEntry | null;
     leaderboard: LeaderboardEntry[];
     skipped_models: { model: string; reason: string }[];
