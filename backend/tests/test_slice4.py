@@ -158,3 +158,38 @@ def test_fastapi_automl_frame_train_and_model_download(tmp_path: Path, monkeypat
     dl = client.get(f"/runs/{run_id}/automl/models/{winner_key}/download")
     assert dl.status_code == 200
     assert len(dl.content) > 100
+
+
+def test_automl_train_stream_sse_emits_live_events(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("ARTIFACTS_DIR", str(tmp_path / "automl_stream"))
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+
+    df = _make_churn_df()
+    client = TestClient(app)
+
+    upload = client.post(
+        "/runs",
+        files={"file": ("churn.csv", df.to_csv(index=False).encode("utf-8"), "text/csv")},
+    )
+    run_id = upload.json()["run_id"]
+    spec = {
+        "goal": "Predict churn",
+        "task_type": "binary_cls",
+        "target_column": "churn",
+        "metric": "f1",
+        "cv_folds": 2,
+        "speed_preset": "fast",
+        "excluded_columns": ["customer_id"],
+    }
+
+    with client.stream("POST", f"/runs/{run_id}/automl/train-stream", json={"ml_spec": spec}) as resp:
+        assert resp.status_code == 200
+        body = "".join(resp.iter_text())
+
+    assert '"type": "start"' in body
+    assert '"type": "fold_prep"' in body
+    assert '"type": "model_done"' in body
+    assert '"type": "complete"' in body

@@ -51,10 +51,11 @@ def run_automl_agent(
     df,
     ml_spec: dict[str, Any],
     models_dir: Path,
+    on_progress=None,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     """Train the pluggable model zoo and explain the leaderboard."""
     start = time.perf_counter()
-    results = run_automl_training(df, ml_spec, models_dir)
+    results = run_automl_training(df, ml_spec, models_dir, on_progress=on_progress)
     explanation = _deterministic_explanation(results)
     used_llm = False
     llm_error: str | None = None

@@ -16,9 +16,15 @@ import {
 import {
   frameAutoMlGoal,
   getModelDownloadUrl,
-  trainAutoMlModels,
+  trainAutoMlModelsStream,
 } from "@/lib/api";
-import type { AutoMlResponse, MlSpec, MlTaskType } from "@/lib/types";
+import type {
+  AutoMlResponse,
+  LeaderboardEntry,
+  MlSpec,
+  MlSpeedPreset,
+  MlTaskType,
+} from "@/lib/types";
 
 interface AutoMlPanelProps {
   runId: string;
@@ -45,6 +51,9 @@ export function AutoMlPanel({ runId, columns, onUpdated }: AutoMlPanelProps) {
   const [training, setTraining] = useState(false);
   const [spec, setSpec] = useState<MlSpec | null>(null);
   const [output, setOutput] = useState<AutoMlResponse | null>(null);
+  const [liveRows, setLiveRows] = useState<LeaderboardEntry[]>([]);
+  const [progressMsg, setProgressMsg] = useState<string>("");
+  const [progressPct, setProgressPct] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
 
   const handleFrame = async () => {
@@ -52,9 +61,10 @@ export function AutoMlPanel({ runId, columns, onUpdated }: AutoMlPanelProps) {
     setFraming(true);
     setError(null);
     setOutput(null);
+    setLiveRows([]);
     try {
       const res = await frameAutoMlGoal(runId, goal.trim());
-      setSpec(res.ml_spec);
+      setSpec({ ...res.ml_spec, speed_preset: res.ml_spec.speed_preset || "balanced" });
       onUpdated?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not frame ML problem.");
@@ -67,9 +77,44 @@ export function AutoMlPanel({ runId, columns, onUpdated }: AutoMlPanelProps) {
     if (!spec) return;
     setTraining(true);
     setError(null);
+    setOutput(null);
+    setLiveRows([]);
+    setProgressPct(5);
+    setProgressMsg("Starting leak-free AutoML pipeline…");
     try {
-      const res = await trainAutoMlModels(runId, spec);
-      setOutput(res);
+      const res = await trainAutoMlModelsStream(runId, spec, (ev) => {
+        if (ev.type === "start") {
+          setProgressMsg(
+            `Screening ${ev.total_models} models on ${(ev.cv_rows || 0).toLocaleString()} rows (${ev.preset} preset)…`
+          );
+          setProgressPct(10);
+        } else if (ev.type === "fold_prep") {
+          setProgressMsg(ev.message || "Preparing CV folds once…");
+          setProgressPct(18);
+        } else if (ev.type === "model_done" && ev.entry) {
+          setLiveRows((prev) => [...prev, ev.entry!]);
+          const pct =
+            ev.total && ev.index ? 18 + Math.round((ev.index / ev.total) * 68) : 50;
+          setProgressPct(pct);
+          setProgressMsg(
+            `Finished ${ev.index}/${ev.total}: ${ev.entry.name} (${ev.entry.cv_score} ${ev.entry.primary_metric})`
+          );
+        } else if (ev.type === "model_skipped") {
+          const pct =
+            ev.total && ev.index ? 18 + Math.round((ev.index / ev.total) * 68) : 50;
+          setProgressPct(pct);
+          setProgressMsg(`Skipped ${ev.model} (${ev.index}/${ev.total})`);
+        } else if (ev.type === "refitting_winner") {
+          setProgressPct(92);
+          setProgressMsg(
+            `Refitting winning model (${ev.model}) on ${(ev.rows || 0).toLocaleString()} rows (100% of dataset)…`
+          );
+        } else if (ev.type === "complete") {
+          setProgressPct(100);
+          setProgressMsg("Complete!");
+        }
+      });
+      if (res) setOutput(res);
       onUpdated?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "AutoML training failed.");
@@ -265,6 +310,60 @@ export function AutoMlPanel({ runId, columns, onUpdated }: AutoMlPanelProps) {
 
           <div className="mt-5">
             <p className="mb-2 font-mono text-[10px] uppercase text-[#71717A]">
+              Speed Preset
+            </p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {(
+                [
+                  {
+                    id: "fast",
+                    label: "Fast",
+                    desc: "Quick screen (4k rows, 3 folds)",
+                  },
+                  {
+                    id: "balanced",
+                    label: "Balanced",
+                    desc: "8k CV screen + refit winner on 100% rows",
+                  },
+                  {
+                    id: "thorough",
+                    label: "Thorough",
+                    desc: "20k CV (5 folds) + refit winner on 100% rows",
+                  },
+                ] as { id: MlSpeedPreset; label: string; desc: string }[]
+              ).map((preset) => {
+                const selected = (spec.speed_preset || "balanced") === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() =>
+                      setSpec({ ...spec, speed_preset: preset.id })
+                    }
+                    className={`rounded-xl border px-3.5 py-2.5 text-left transition ${
+                      selected
+                        ? "border-[#0F5132] bg-[#E6F5EE]/75"
+                        : "border-[#E4E2DA] bg-[#FAF9F7] hover:border-[#0F766E]"
+                    }`}
+                  >
+                    <p
+                      className={`text-xs font-semibold ${
+                        selected ? "text-[#0F5132]" : "text-[#18181B]"
+                      }`}
+                    >
+                      {preset.label}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#52525B]">
+                      {preset.desc}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mt-5">
+            <p className="mb-2 font-mono text-[10px] uppercase text-[#71717A]">
               Excluded Columns (click to toggle leakage / ID exclusions)
             </p>
             <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-[#EFECE4] bg-[#FAF9F7] p-3">
@@ -317,6 +416,47 @@ export function AutoMlPanel({ runId, columns, onUpdated }: AutoMlPanelProps) {
         </motion.div>
       )}
 
+      {/* Live Streaming Progress Card */}
+      {training && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="space-y-4 rounded-2xl border border-[#BFD4FF] bg-[#EAF1FF]/55 p-5"
+        >
+          <div className="flex items-center justify-between text-xs font-medium text-[#1D4ED8]">
+            <span className="inline-flex items-center gap-2">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              {progressMsg}
+            </span>
+            <span className="font-mono font-semibold">{progressPct}%</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-white">
+            <motion.div
+              animate={{ width: `${progressPct}%` }}
+              transition={{ duration: 0.35, ease: "easeOut" }}
+              className="h-full rounded-full bg-gradient-to-r from-[#0F5132] via-[#0F766E] to-[#1D4ED8]"
+            />
+          </div>
+          {liveRows.length > 0 && (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {liveRows.map((row) => (
+                <div
+                  key={row.key}
+                  className="flex items-center justify-between rounded-xl border border-[#D8E5FC] bg-white px-3.5 py-2 text-xs"
+                >
+                  <span className="truncate font-medium text-[#18181B]">
+                    {row.name}
+                  </span>
+                  <span className="ml-2 font-mono font-semibold text-[#0F5132]">
+                    {row.cv_score}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </motion.div>
+      )}
+
       {/* Step 3: Winner Banner & Leaderboard */}
       {output && output.results.best_model && (
         <motion.div
@@ -354,6 +494,15 @@ export function AutoMlPanel({ runId, columns, onUpdated }: AutoMlPanelProps) {
             <p className="mt-4 text-xs leading-relaxed text-[#18181B]">
               {output.explanation.summary}
             </p>
+            {output.results.winner_refit_rows && (
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#B7DFCA] bg-white px-3 py-1 font-mono text-[10px] font-semibold text-[#0F5132]">
+                <CheckCircle2 className="h-3 w-3" />
+                Winner refit on {output.results.winner_refit_rows.toLocaleString()} rows
+                {output.results.total_available_rows
+                  ? ` / ${output.results.total_available_rows.toLocaleString()} total`
+                  : ""}
+              </p>
+            )}
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-[#E4E2DA] bg-white">

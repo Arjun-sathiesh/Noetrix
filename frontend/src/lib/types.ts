@@ -221,6 +221,7 @@ export interface DashboardSnapshot {
 }
 
 export type MlTaskType = "binary_cls" | "multiclass_cls" | "regression" | "clustering";
+export type MlSpeedPreset = "fast" | "balanced" | "thorough";
 
 export interface MlSpec {
   goal: string;
@@ -228,6 +229,7 @@ export interface MlSpec {
   target_column: string | null;
   metric: string;
   cv_folds: number;
+  speed_preset?: MlSpeedPreset;
   excluded_columns: string[];
   reasoning: string;
   confirmed: boolean;
@@ -256,7 +258,10 @@ export interface AutoMlResponse {
     primary_metric: string;
     higher_is_better: boolean;
     cv_folds_used?: number;
+    speed_preset?: MlSpeedPreset;
     rows_used: number;
+    total_available_rows?: number;
+    winner_refit_rows?: number;
     sampled_for_speed?: boolean;
     features_used: { numeric: string[]; categorical: string[] };
     best_model: LeaderboardEntry | null;

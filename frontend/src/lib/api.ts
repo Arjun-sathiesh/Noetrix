@@ -208,6 +208,76 @@ export async function trainAutoMlModels(
   return res.json();
 }
 
+export interface AutoMlStreamEvent {
+  type:
+    | "start"
+    | "fold_prep"
+    | "model_done"
+    | "model_skipped"
+    | "refitting_winner"
+    | "complete"
+    | "error";
+  preset?: string;
+  total_models?: number;
+  cv_rows?: number;
+  total_rows?: number;
+  sampled?: boolean;
+  message?: string;
+  index?: number;
+  total?: number;
+  entry?: import("./types").LeaderboardEntry;
+  model?: string;
+  reason?: string;
+  rows?: number;
+  payload?: AutoMlResponse;
+}
+
+export async function trainAutoMlModelsStream(
+  runId: string,
+  mlSpec: MlSpec,
+  onEvent: (event: AutoMlStreamEvent) => void
+): Promise<AutoMlResponse | null> {
+  const res = await fetch(
+    `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/train-stream`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ml_spec: mlSpec }),
+    }
+  );
+  if (!res.ok || !res.body) {
+    throw new Error(await parseError(res));
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalPayload: AutoMlResponse | null = null;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const chunks = buffer.split("\n\n");
+    buffer = chunks.pop() || "";
+    for (const chunk of chunks) {
+      const line = chunk.trim();
+      if (!line.startsWith("data:")) continue;
+      const jsonText = line.slice(5).trim();
+      if (!jsonText) continue;
+      const event = JSON.parse(jsonText) as AutoMlStreamEvent;
+      onEvent(event);
+      if (event.type === "complete" && event.payload) {
+        finalPayload = event.payload;
+      }
+      if (event.type === "error") {
+        throw new Error(event.message || "AutoML streaming failed.");
+      }
+    }
+  }
+  return finalPayload;
+}
+
 export function getModelDownloadUrl(runId: string, modelKey: string): string {
   return `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/models/${encodeURIComponent(modelKey)}/download`;
 }

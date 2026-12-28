@@ -7,9 +7,12 @@ os.environ.setdefault("MKL_NUM_THREADS", "1")
 from pathlib import Path
 from uuid import uuid4
 
+import json
+import queue
+import threading
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
 from app.agents.automl_agent import run_automl_agent
@@ -317,6 +320,63 @@ def automl_train(run_id: str, payload: TrainAutoMlRequest):
         {"artifact_paths": paths, "trace": trace},
     )
     return lb_payload
+
+
+@app.post("/runs/{run_id}/automl/train-stream")
+def automl_train_stream(run_id: str, payload: TrainAutoMlRequest):
+    """Agent 7 (SSE): Stream live per-model progress & leaderboard rows as each model finishes."""
+    graph = get_orchestrator()
+    config = _thread_config(run_id)
+    snapshot = graph.get_state(config)
+    if not snapshot or not snapshot.values:
+        raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found.")
+    raw_path = snapshot.values.get("raw_data_path")
+    if not raw_path:
+        raise HTTPException(status_code=404, detail=f"Raw dataset missing for run {run_id!r}.")
+
+    store = ArtifactStore()
+    raw_df = store.load_parquet(raw_path)
+    spec_dict = payload.ml_spec.model_dump()
+    spec_dict["confirmed"] = True
+    models_dir = store.run_dir(run_id) / "models"
+    event_q: queue.Queue[dict | None] = queue.Queue()
+
+    def _worker():
+        try:
+            results, explanation, trace_entry = run_automl_agent(
+                raw_df,
+                spec_dict,
+                models_dir,
+                on_progress=lambda ev: event_q.put(ev),
+            )
+            lb_payload = {"ml_spec": spec_dict, "results": results, "explanation": explanation}
+            lb_path = store.save_json(run_id, "leaderboard.json", lb_payload)
+            snap = graph.get_state(config)
+            paths = dict((snap.values if snap else {}).get("artifact_paths", {}))
+            paths["leaderboard"] = lb_path
+            trace = list((snap.values if snap else {}).get("trace", []))
+            trace.append(trace_entry)
+            graph.update_state(config, {"artifact_paths": paths, "trace": trace})
+            event_q.put({"type": "complete", "payload": lb_payload})
+        except Exception as exc:
+            event_q.put({"type": "error", "message": str(exc)})
+        finally:
+            event_q.put(None)
+
+    def _generate():
+        thread = threading.Thread(target=_worker, daemon=True)
+        thread.start()
+        while True:
+            item = event_q.get()
+            if item is None:
+                break
+            yield f"data: {json.dumps(item)}\n\n"
+
+    return StreamingResponse(
+        _generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.get("/runs/{run_id}/automl/models/{model_key}/download")

@@ -92,6 +92,7 @@ class MlSpec(BaseModel):
     target_column: str | None = None
     metric: str
     cv_folds: int = Field(default=5, ge=2, le=10)
+    speed_preset: Literal["fast", "balanced", "thorough"] = "balanced"
     excluded_columns: list[str] = Field(default_factory=list)
     reasoning: str = ""
     confirmed: bool = False
