@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
 import { AuthProvider } from "@/components/AuthContext";
+import { NoetrixPageLoader } from "@/components/NoetrixPageLoader";
 import "./globals.css";
 
 const inter = Inter({
@@ -39,8 +41,13 @@ export default function RootLayout({
       lang="en"
       className={`${inter.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-[#FAF9F7] text-[#18181B] antialiased selection:bg-[#0F5132]/15 selection:text-[#0F5132]">
-        <AuthProvider>{children}</AuthProvider>
+      <body className="min-h-screen bg-[#FBFBF9] text-[#0F172A] antialiased selection:bg-[#2563EB]/15 selection:text-[#1D4ED8]">
+        <AuthProvider>
+          <Suspense fallback={null}>
+            <NoetrixPageLoader />
+          </Suspense>
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );

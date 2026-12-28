@@ -19,6 +19,7 @@ import {
 import { useAuth } from "@/components/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { ScrollProgressBar } from "@/components/ScrollProgressBar";
+import { WorkspaceSidebar } from "@/components/WorkspaceSidebar";
 import { deleteRunById, listRuns } from "@/lib/api";
 import type { RunHistoryItem } from "@/lib/types";
 
@@ -109,11 +110,15 @@ export default function HistoryPage() {
   }, [runs, query]);
 
   return (
-    <div className="min-h-screen bg-[#FAF9F7]">
+    <div className="flex min-h-screen bg-[#FBFBF9]">
       <ScrollProgressBar />
-      <Navbar />
+      <WorkspaceSidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="lg:hidden">
+          <Navbar />
+        </div>
 
-      <main className="mx-auto max-w-6xl px-6 py-12">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10 sm:px-10">
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
@@ -313,7 +318,8 @@ export default function HistoryPage() {
             </AnimatePresence>
           </div>
         )}
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

@@ -42,6 +42,7 @@ import { CleaningGateCard } from "./CleaningGateCard";
 import { Navbar } from "./Navbar";
 import { ScrollProgressBar } from "./ScrollProgressBar";
 import { StepTracker } from "./StepTracker";
+import { WorkspaceSidebar } from "./WorkspaceSidebar";
 
 type TabId = "overview" | "preview" | "cleaning" | "eda" | "charts" | "insights" | "automl" | "audit";
 
@@ -165,19 +166,23 @@ export function RunWorkspace({ runId }: { runId: string }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F7]">
+    <div className="flex min-h-screen bg-[#FBFBF9]">
       <ScrollProgressBar />
-      <Navbar />
+      <WorkspaceSidebar activeRunId={runId} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="lg:hidden">
+          <Navbar />
+        </div>
 
-      <main className="mx-auto max-w-6xl px-6 py-10">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 sm:px-10">
         {/* Top breadcrumb + Refresh */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#52525B] transition hover:text-[#18181B]"
+            href="/workspace"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] transition hover:text-[#2563EB]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back to upload
+            Back to workspace
           </Link>
 
           <button
@@ -926,7 +931,8 @@ export function RunWorkspace({ runId }: { runId: string }) {
             </div>
           </motion.div>
         )}
-      </main>
+        </main>
+      </div>
     </div>
   );
 }

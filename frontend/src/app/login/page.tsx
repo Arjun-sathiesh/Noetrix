@@ -52,7 +52,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (user) {
-      router.replace("/history");
+      router.replace("/workspace");
     }
   }, [user, router]);
 
@@ -70,7 +70,7 @@ export default function LoginPage() {
           setSubmitting(true);
           try {
             await loginWithGoogleToken(resp.credential);
-            router.push("/history");
+            router.push("/workspace");
           } catch (err) {
             setError(err instanceof Error ? err.message : "Google Sign-In failed.");
           } finally {
@@ -96,7 +96,7 @@ export default function LoginPage() {
       } else {
         await signup(email, name, password);
       }
-      router.push("/history");
+      router.push("/workspace");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed.");
     } finally {
@@ -120,24 +120,24 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F7] lg:grid lg:grid-cols-12">
+    <div className="min-h-screen bg-[#FBFBF9] lg:grid lg:grid-cols-12">
       {/* Left Animated Editorial Studio Showcase */}
-      <div className="relative hidden overflow-hidden bg-gradient-to-br from-[#0B3D27] via-[#0F5132] to-[#0F766E] p-12 text-white lg:col-span-6 lg:flex lg:flex-col lg:justify-between">
+      <div className="relative hidden overflow-hidden bg-gradient-to-br from-[#0F172A] via-[#1E1B4B] to-[#1D4ED8] p-12 text-white lg:col-span-6 lg:flex lg:flex-col lg:justify-between">
         {/* Ambient animated studio orbs */}
         <motion.div
           animate={{ x: [0, 18, 0], y: [0, -14, 0] }}
           transition={{ duration: 9, repeat: Infinity, ease: "easeInOut" }}
-          className="pointer-events-none absolute -top-24 right-0 h-80 w-80 rounded-full bg-[#10B981]/25 blur-3xl"
+          className="pointer-events-none absolute -top-24 right-0 h-80 w-80 rounded-full bg-[#0D9488]/25 blur-3xl"
         />
         <motion.div
           animate={{ x: [0, -22, 0], y: [0, 18, 0] }}
           transition={{ duration: 11, repeat: Infinity, ease: "easeInOut" }}
-          className="pointer-events-none absolute -bottom-24 -left-10 h-80 w-80 rounded-full bg-[#D95D39]/25 blur-3xl"
+          className="pointer-events-none absolute -bottom-24 -left-10 h-80 w-80 rounded-full bg-[#E11D48]/25 blur-3xl"
         />
 
         <div className="relative z-10 flex items-center justify-between">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-sm font-bold text-[#0F5132] shadow-md">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#2563EB] to-[#E11D48] text-sm font-bold text-white shadow-md">
               N
             </div>
             <span className="text-lg font-semibold tracking-tight">Noetrix</span>
@@ -406,7 +406,7 @@ export default function LoginPage() {
                 whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.99 }}
                 disabled={submitting}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F5132] py-3 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(15,81,50,0.2)] transition hover:bg-[#0B3D27] disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#4338CA] py-3 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(37,99,235,0.25)] transition hover:brightness-110 disabled:opacity-60"
               >
                 {submitting ? (
                   <>

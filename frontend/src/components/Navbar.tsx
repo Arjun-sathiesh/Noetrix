@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { History, LogOut, RefreshCw, User } from "lucide-react";
+import { ArrowRight, History, LayoutDashboard, LogOut, RefreshCw } from "lucide-react";
 import { getHealth } from "@/lib/api";
 import type { HealthStatus } from "@/lib/types";
 import { useAuth } from "./AuthContext";
@@ -45,54 +45,65 @@ export function Navbar() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E4E2DA]/80 bg-[#FAF9F7]/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-[#E2E8F0]/80 bg-[#FBFBF9]/85 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
         <Link href="/" className="group flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#0F5132] to-[#0F766E] text-xs font-bold tracking-tight text-white shadow-sm transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#2563EB] via-[#4338CA] to-[#E11D48] text-xs font-bold tracking-tight text-white shadow-[0_4px_14px_rgba(37,99,235,0.28)] transition-transform duration-200 group-hover:scale-105 group-hover:-rotate-3">
             N
           </div>
-          <span className="text-[15px] font-semibold tracking-tight text-[#18181B]">
+          <span className="text-[15px] font-semibold tracking-tight text-[#0F172A]">
             Noetrix
           </span>
-          <span className="hidden rounded-full border border-[#B7DFCA] bg-[#E6F5EE] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-[#0F5132] sm:inline-block">
-            Studio
+          <span className="hidden rounded-full border border-[#C7D2FE] bg-[#EEF2FF] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#4338CA] sm:inline-block">
+            Analytics OS
           </span>
         </Link>
 
-        <nav className="flex items-center gap-3 text-sm text-[#52525B] sm:gap-5">
+        <nav className="flex items-center gap-3 text-sm text-[#475569] sm:gap-5">
           <Link
-            href="/#upload"
-            className="hidden transition-colors hover:text-[#18181B] md:inline-block"
+            href="/#how-it-works"
+            className="hidden transition-colors hover:text-[#2563EB] md:inline-block"
           >
-            Upload
+            How it works
           </Link>
           <Link
             href="/#pipeline"
-            className="hidden transition-colors hover:text-[#18181B] md:inline-block"
+            className="hidden transition-colors hover:text-[#2563EB] md:inline-block"
           >
-            Pipeline
+            9 Agents
           </Link>
-          <Link
-            href="/history"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#52525B] transition-colors hover:text-[#0F5132]"
-          >
-            <History className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">History</span>
-          </Link>
+          {user && (
+            <>
+              <Link
+                href="/workspace"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] transition hover:text-[#1D4ED8]"
+              >
+                <LayoutDashboard className="h-3.5 w-3.5" />
+                <span>Workspace</span>
+              </Link>
+              <Link
+                href="/history"
+                className="hidden items-center gap-1.5 text-xs font-medium text-[#475569] transition hover:text-[#0F172A] sm:inline-flex"
+              >
+                <History className="h-3.5 w-3.5" />
+                <span>History</span>
+              </Link>
+            </>
+          )}
 
           <button
             type="button"
             onClick={() => void checkHealth()}
             title="Refresh backend connection status"
-            className="hidden items-center gap-2 rounded-full border border-[#E4E2DA] bg-white px-3 py-1.5 text-xs font-medium text-[#18181B] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-[#CBC8BE] active:scale-[0.98] sm:inline-flex"
+            className="hidden items-center gap-2 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#0F172A] shadow-sm transition hover:border-[#CBD5E1] active:scale-[0.98] sm:inline-flex"
           >
             <span
               className={`h-2 w-2 rounded-full ${
                 offline
-                  ? "bg-[#D95D39]"
+                  ? "bg-[#E11D48]"
                   : health
-                  ? "bg-[#10B981] animate-pulse-soft"
-                  : "bg-[#A1A1AA]"
+                  ? "bg-[#0D9488] animate-pulse-soft"
+                  : "bg-[#94A3B8]"
               }`}
             />
             <span className="font-mono text-[10px]">
@@ -107,7 +118,7 @@ export function Navbar() {
             <motion.span
               animate={{ rotate: checking ? 360 : 0 }}
               transition={{ duration: 0.55, ease: "easeInOut" }}
-              className="inline-flex text-[#71717A]"
+              className="inline-flex text-[#64748B]"
             >
               <RefreshCw className="h-3 w-3" />
             </motion.span>
@@ -116,10 +127,10 @@ export function Navbar() {
           {user ? (
             <div className="flex items-center gap-2">
               <Link
-                href="/history"
-                className="inline-flex items-center gap-2 rounded-full border border-[#B7DFCA] bg-[#E6F5EE] px-2.5 py-1 text-xs font-semibold text-[#0F5132] transition hover:bg-[#D5EDE0]"
+                href="/workspace"
+                className="inline-flex items-center gap-2 rounded-full border border-[#C7D2FE] bg-[#EEF2FF] px-2.5 py-1 text-xs font-semibold text-[#4338CA] transition hover:bg-[#E0E7FF]"
               >
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0F5132] text-[10px] font-bold text-white">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-[#2563EB] to-[#4338CA] text-[10px] font-bold text-white">
                   {user.name.slice(0, 1).toUpperCase()}
                 </span>
                 <span className="hidden max-w-[90px] truncate sm:inline">
@@ -130,7 +141,7 @@ export function Navbar() {
                 type="button"
                 onClick={() => void logout()}
                 title="Sign out"
-                className="rounded-full border border-[#E4E2DA] bg-white p-1.5 text-[#71717A] transition hover:border-[#F4C6B7] hover:text-[#D95D39]"
+                className="rounded-full border border-[#E2E8F0] bg-white p-1.5 text-[#64748B] transition hover:border-[#FECDD3] hover:text-[#E11D48]"
               >
                 <LogOut className="h-3.5 w-3.5" />
               </button>
@@ -138,10 +149,10 @@ export function Navbar() {
           ) : (
             <Link
               href="/login"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0F5132]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#2563EB] to-[#4338CA] px-4 py-1.5 text-xs font-semibold text-white shadow-[0_6px_18px_rgba(37,99,235,0.28)] transition hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98]"
             >
-              <User className="h-3.5 w-3.5" />
-              <span>Sign in</span>
+              <span>Log in</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           )}
         </nav>

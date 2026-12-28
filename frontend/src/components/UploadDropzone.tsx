@@ -81,13 +81,13 @@ export function UploadDropzone() {
         onClick={() => !uploading && inputRef.current?.click()}
         animate={{
           scale: dragging ? 1.01 : 1,
-          borderColor: dragging ? "#0F5132" : "#D6D3CB",
-          backgroundColor: dragging ? "#F2F7F4" : "#FAF9F7",
+          borderColor: dragging ? "#2563EB" : "#CBD5E1",
+          backgroundColor: dragging ? "#EEF2FF" : "#F8FAFC",
         }}
         transition={{ type: "spring", stiffness: 320, damping: 26 }}
         className="cursor-pointer rounded-xl border border-dashed px-6 py-10 text-center transition-colors"
       >
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-[#E4E2DA] bg-white text-[#0F5132] shadow-sm">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl border border-[#C7D2FE] bg-white text-[#2563EB] shadow-sm">
           {selectedFile ? (
             <FileSpreadsheet className="h-5 w-5" />
           ) : (
@@ -161,7 +161,7 @@ export function UploadDropzone() {
           whileTap={selectedFile && !uploading ? { scale: 0.98 } : {}}
           disabled={!selectedFile || uploading}
           onClick={() => void handleLaunch()}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F5132] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#0B3D27] disabled:cursor-not-allowed disabled:bg-[#C9C6BC]"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#4338CA] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(37,99,235,0.24)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:from-[#CBD5E1] disabled:to-[#CBD5E1] disabled:shadow-none"
         >
           {uploading ? (
             <>

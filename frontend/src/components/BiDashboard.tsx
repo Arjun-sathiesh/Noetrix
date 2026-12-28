@@ -26,6 +26,7 @@ import type { ChartItem, DashboardMeta, DashboardSnapshot } from "@/lib/types";
 import { Navbar } from "./Navbar";
 import { PlotlyChartCard } from "./PlotlyChartCard";
 import { ScrollProgressBar } from "./ScrollProgressBar";
+import { WorkspaceSidebar } from "./WorkspaceSidebar";
 
 const CATEGORY_TABS = [
   { id: "all", label: "All Visuals" },
@@ -151,11 +152,15 @@ export function BiDashboard({ runId }: { runId: string }) {
   }, [allCharts, activeCategory]);
 
   return (
-    <div className="min-h-screen bg-[#FAF9F7]">
+    <div className="flex min-h-screen bg-[#FBFBF9]">
       <ScrollProgressBar />
-      <Navbar />
+      <WorkspaceSidebar activeRunId={runId} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="lg:hidden">
+          <Navbar />
+        </div>
 
-      <main className="mx-auto max-w-[1440px] px-5 py-7 sm:px-8">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-5 py-7 sm:px-8">
         {/* Top BI Header Bar */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E4E2DA] bg-white px-5 py-4 shadow-[0_4px_20px_rgba(24,24,27,0.04)]">
           <div>
@@ -513,7 +518,8 @@ export function BiDashboard({ runId }: { runId: string }) {
             </div>
           </div>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Fullscreen Chart Modal */}
       <AnimatePresence>

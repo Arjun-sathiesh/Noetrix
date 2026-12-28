@@ -1,33 +1,30 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #faf9f7;
+  --bg-canvas: #fbfbf9;
   --bg-surface: #ffffff;
-  --bg-subtle: #f4f3ef;
-  --ink-primary: #18181b;
-  --ink-secondary: #52525b;
-  --ink-muted: #71717a;
-  --border-hairline: #e4e2da;
+  --bg-subtle: #f4f4f6;
+  --ink-primary: #0f172a;
+  --ink-secondary: #475569;
+  --ink-muted: #64748b;
+  --border-hairline: #e2e8f0;
 
-  /* Rich Studio Editorial Palette */
-  --accent-emerald: #0f5132;
-  --accent-emerald-bright: #10b981;
-  --accent-emerald-soft: #e6f5ee;
+  /* Production Modern Studio Palette (Royal Cobalt, Indigo, Coral, Mint Teal, Saffron) */
+  --accent-primary: #2563eb;
+  --accent-indigo: #4338ca;
+  --accent-indigo-soft: #eef2ff;
 
-  --accent-teal: #0f766e;
-  --accent-teal-soft: #e6f6f4;
+  --accent-teal: #0d9488;
+  --accent-teal-soft: #f0fdfa;
 
-  --accent-cobalt: #1d4ed8;
-  --accent-cobalt-soft: #eaf1ff;
+  --accent-coral: #e11d48;
+  --accent-coral-soft: #fff1f2;
 
-  --accent-terracotta: #d95d39;
-  --accent-terracotta-soft: #fdefea;
+  --accent-amber: #d97706;
+  --accent-amber-soft: #fffbeb;
 
-  --accent-amber: #c27803;
-  --accent-amber-soft: #fef4dd;
-
-  --accent-plum: #7c3aed;
-  --accent-plum-soft: #f3eeff;
+  --accent-violet: #7c3aed;
+  --accent-violet-soft: #f5f3ff;
 }
 
 @theme inline {
@@ -73,10 +70,10 @@ body {
     opacity: 0;
   }
   20% {
-    opacity: 0.7;
+    opacity: 0.75;
   }
   80% {
-    opacity: 0.7;
+    opacity: 0.75;
   }
   100% {
     transform: translateY(320%);
@@ -92,7 +89,7 @@ body {
   }
   50% {
     opacity: 1;
-    transform: scale(1.12);
+    transform: scale(1.14);
   }
 }
 
@@ -108,12 +105,12 @@ body {
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    #efede7 0%,
-    #f9f8f5 50%,
-    #efede7 100%
+    #eef0f4 0%,
+    #f8fafc 50%,
+    #eef0f4 100%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
+  animation: shimmer 1.4s ease-in-out infinite;
 }
 
 .animate-float-slow {
@@ -121,11 +118,11 @@ body {
 }
 
 .animate-scan-beam {
-  animation: scanBeam 3.6s ease-in-out infinite;
+  animation: scanBeam 3.4s ease-in-out infinite;
 }
 
 .animate-pulse-soft {
-  animation: pulseSoft 2.8s ease-in-out infinite;
+  animation: pulseSoft 2.6s ease-in-out infinite;
 }
 
 .orbit-perspective {
@@ -150,10 +147,9 @@ body {
   }
 }
 
-/* Crisp subtle scrollbars for wide data tables */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -161,10 +157,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d6d3cb;
+  background: #cbd5e1;
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #b8b4aa;
+  background: #94a3b8;
 }
