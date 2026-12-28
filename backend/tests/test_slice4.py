@@ -191,5 +191,6 @@ def test_automl_train_stream_sse_emits_live_events(tmp_path: Path, monkeypatch):
 
     assert '"type": "start"' in body
     assert '"type": "fold_prep"' in body
+    assert '"type": "model_started"' in body
     assert '"type": "model_done"' in body
     assert '"type": "complete"' in body

@@ -237,6 +237,10 @@ def run_automl_training(
             "cv_rows": int(len(cv_work)),
             "total_rows": total_available_rows,
             "sampled": sampled,
+            "models": [
+                {"key": s.key, "name": s.name, "family": s.family}
+                for s in specs
+            ],
         },
     )
 
@@ -260,6 +264,17 @@ def run_automl_training(
                         {"type": "model_skipped", "index": idx, "total": len(specs), **skip_info},
                     )
                     continue
+                _emit(
+                    on_progress,
+                    {
+                        "type": "model_started",
+                        "index": idx,
+                        "total": len(specs),
+                        "key": spec.key,
+                        "name": spec.name,
+                        "family": spec.family,
+                    },
+                )
                 t0 = time.perf_counter()
                 try:
                     est = spec.build()
@@ -400,6 +415,17 @@ def run_automl_training(
                 )
                 continue
 
+            _emit(
+                on_progress,
+                {
+                    "type": "model_started",
+                    "index": idx,
+                    "total": len(specs),
+                    "key": spec.key,
+                    "name": spec.name,
+                    "family": spec.family,
+                },
+            )
             t0 = time.perf_counter()
             try:
                 val_metric_lists: dict[str, list[float]] = {m: [] for m in metric_names}

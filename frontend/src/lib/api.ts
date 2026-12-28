@@ -212,6 +212,7 @@ export interface AutoMlStreamEvent {
   type:
     | "start"
     | "fold_prep"
+    | "model_started"
     | "model_done"
     | "model_skipped"
     | "refitting_winner"
@@ -222,6 +223,10 @@ export interface AutoMlStreamEvent {
   cv_rows?: number;
   total_rows?: number;
   sampled?: boolean;
+  models?: { key: string; name: string; family: string }[];
+  key?: string;
+  name?: string;
+  family?: string;
   message?: string;
   index?: number;
   total?: number;
