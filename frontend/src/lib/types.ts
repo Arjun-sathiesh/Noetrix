@@ -409,4 +409,27 @@ export interface HealthStatus {
   llm_provider: string;
   gemini_model: string;
   llm_configured: boolean;
+  google_oauth_configured?: boolean;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  auth_provider: "password" | "google";
+  avatar_url?: string | null;
+  created_at: string;
+}
+
+export interface RunHistoryItem {
+  run_id: string;
+  dataset_name: string;
+  stage: string;
+  row_count: number;
+  column_count: number;
+  has_dashboard: boolean;
+  has_automl: boolean;
+  has_tuning: boolean;
+  created_at: string;
+  updated_at: string;
 }

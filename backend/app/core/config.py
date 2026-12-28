@@ -16,8 +16,11 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
 
     artifacts_dir: Path = Path("../artifacts")
+    database_path: Path = Path("../artifacts/noetrix.db")
     max_upload_mb: int = 100
     cors_origins: str = "http://localhost:3000"
+    google_client_id: str | None = None
+    session_ttl_days: int = 14
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -26,6 +29,12 @@ class Settings(BaseSettings):
     @property
     def resolved_artifacts_dir(self) -> Path:
         return self.artifacts_dir.resolve()
+
+    @property
+    def resolved_database_path(self) -> Path:
+        path = self.database_path.resolve()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path
 
 
 @lru_cache

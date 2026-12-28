@@ -10,7 +10,7 @@ from uuid import uuid4
 import json
 import queue
 import threading
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
@@ -19,7 +19,22 @@ from app.agents.automl_agent import run_automl_agent
 from app.agents.ml_framing_agent import frame_ml_problem
 from app.agents.tuning_explain_agent import run_tuning_agent
 from app.core.artifacts import ArtifactStore
+from app.core.auth import (
+    authenticate_password,
+    create_session,
+    create_user_with_password,
+    delete_session,
+    get_user_by_token,
+    verify_and_upsert_google_user,
+)
 from app.core.config import get_settings
+from app.core.db import (
+    delete_run_record,
+    get_run_record,
+    init_db,
+    list_runs_for_user,
+    upsert_run,
+)
 from app.core.llm import has_llm_credentials
 from app.core.state import CleaningOperation, MlSpec
 from app.orchestrator.graph import get_orchestrator
@@ -32,6 +47,7 @@ from app.tools.ingestion import SUPPORTED_EXTENSIONS
 from app.tools.visualization import build_custom_chart
 
 settings = get_settings()
+init_db()
 app = FastAPI(title=settings.app_name, version="0.1.0")
 
 app.add_middleware(
@@ -76,6 +92,44 @@ class TuneModelRequest(BaseModel):
     ml_spec: MlSpec | None = None
 
 
+class SignupRequest(BaseModel):
+    email: str
+    name: str
+    password: str
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class GoogleAuthRequest(BaseModel):
+    id_token: str
+
+
+def _extract_bearer(authorization: str | None) -> str | None:
+    if not authorization:
+        return None
+    parts = authorization.split(" ", 1)
+    if len(parts) == 2 and parts[0].lower() == "bearer":
+        return parts[1].strip()
+    return None
+
+
+def _current_user_optional(authorization: str | None) -> dict | None:
+    return get_user_by_token(_extract_bearer(authorization))
+
+
+def _get_run_state(run_id: str) -> dict | None:
+    """Read live LangGraph state first, falling back to persisted SQLite snapshot across restarts."""
+    graph = get_orchestrator()
+    snapshot = graph.get_state(_thread_config(run_id))
+    if snapshot and snapshot.values:
+        return dict(snapshot.values)
+    rec = get_run_record(run_id)
+    return rec["state"] if rec else None
+
+
 def _thread_config(run_id: str) -> dict:
     return {"configurable": {"thread_id": run_id}}
 
@@ -87,11 +141,76 @@ def health_check():
         "llm_provider": settings.llm_provider,
         "gemini_model": settings.gemini_model,
         "llm_configured": has_llm_credentials(),
+        "google_oauth_configured": bool(settings.google_client_id),
     }
 
 
+@app.post("/auth/signup")
+def auth_signup(payload: SignupRequest):
+    try:
+        user = create_user_with_password(payload.email, payload.name, payload.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    session = create_session(user["id"])
+    return {"user": user, "token": session["token"], "expires_at": session["expires_at"]}
+
+
+@app.post("/auth/login")
+def auth_login(payload: LoginRequest):
+    try:
+        user = authenticate_password(payload.email, payload.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    session = create_session(user["id"])
+    return {"user": user, "token": session["token"], "expires_at": session["expires_at"]}
+
+
+@app.post("/auth/google")
+def auth_google(payload: GoogleAuthRequest):
+    try:
+        user = verify_and_upsert_google_user(payload.id_token)
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    session = create_session(user["id"])
+    return {"user": user, "token": session["token"], "expires_at": session["expires_at"]}
+
+
+@app.post("/auth/logout")
+def auth_logout(authorization: str | None = Header(default=None)):
+    delete_session(_extract_bearer(authorization))
+    return {"status": "signed_out"}
+
+
+@app.get("/auth/me")
+def auth_me(authorization: str | None = Header(default=None)):
+    user = _current_user_optional(authorization)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated.")
+    return {"user": user}
+
+
+@app.get("/runs")
+def list_runs(authorization: str | None = Header(default=None)):
+    """List persisted dataset run history (scoped to signed-in user when authenticated)."""
+    user = _current_user_optional(authorization)
+    runs = list_runs_for_user(user["id"] if user else None)
+    return {"runs": runs, "authenticated": user is not None}
+
+
+@app.delete("/runs/{run_id}")
+def delete_run(run_id: str, authorization: str | None = Header(default=None)):
+    user = _current_user_optional(authorization)
+    deleted = delete_run_record(run_id, user["id"] if user else None)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found.")
+    return {"deleted": True, "run_id": run_id}
+
+
 @app.post("/runs")
-async def create_run(file: UploadFile = File(...)):
+async def create_run(
+    file: UploadFile = File(...),
+    authorization: str | None = Header(default=None),
+):
     """Upload a dataset and run Steps 1-3a until HITL Gate 1 (cleaning approval)."""
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing filename.")
@@ -111,6 +230,7 @@ async def create_run(file: UploadFile = File(...)):
             detail=f"File exceeds max upload limit ({settings.max_upload_mb} MB).",
         )
 
+    user = _current_user_optional(authorization)
     run_id = uuid4().hex[:12]
     store = ArtifactStore()
     upload_path = store.save_bytes(run_id, f"upload{ext}", content)
@@ -131,28 +251,27 @@ async def create_run(file: UploadFile = File(...)):
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Failed to process dataset: {exc}") from exc
 
+    upsert_run(run_id, dict(state), user_id=user["id"] if user else None)
     return state
 
 
 @app.get("/runs/{run_id}")
 def get_run(run_id: str):
-    """Fetch the current checkpointed state of a run."""
-    graph = get_orchestrator()
-    snapshot = graph.get_state(_thread_config(run_id))
-    if not snapshot or not snapshot.values:
+    """Fetch the current checkpointed (or persisted SQLite) state of a run."""
+    state = _get_run_state(run_id)
+    if not state:
         raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found.")
-    return snapshot.values
+    return state
 
 
 @app.get("/runs/{run_id}/artifacts/{artifact_name}")
 def get_artifact(run_id: str, artifact_name: str):
     """Fetch a JSON or report artifact (profile, eda, stats_tests, charts, insights, report_html, report_md)."""
-    graph = get_orchestrator()
-    snapshot = graph.get_state(_thread_config(run_id))
-    if not snapshot or not snapshot.values:
+    state = _get_run_state(run_id)
+    if not state:
         raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found.")
 
-    paths = snapshot.values.get("artifact_paths", {})
+    paths = state.get("artifact_paths", {})
     if artifact_name not in paths:
         raise HTTPException(
             status_code=404,
@@ -201,18 +320,19 @@ def approve_cleaning(run_id: str, payload: ApproveCleaningRequest):
             {"cleaning_plan": [op.model_dump() for op in payload.operations]},
         )
 
-    return graph.invoke(None, config=config)
+    updated = graph.invoke(None, config=config)
+    upsert_run(run_id, dict(updated))
+    return updated
 
 
 def _load_clean_df_for_run(run_id: str):
-    graph = get_orchestrator()
-    snapshot = graph.get_state(_thread_config(run_id))
-    if not snapshot or not snapshot.values:
+    state = _get_run_state(run_id)
+    if not state:
         raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found.")
-    path = snapshot.values.get("clean_data_path") or snapshot.values.get("raw_data_path")
+    path = state.get("clean_data_path") or state.get("raw_data_path")
     if not path:
         raise HTTPException(status_code=404, detail=f"No dataset found for run {run_id!r}.")
-    return ArtifactStore().load_parquet(path), snapshot.values
+    return ArtifactStore().load_parquet(path), state
 
 
 @app.get("/runs/{run_id}/dashboard-meta")
@@ -291,6 +411,9 @@ def automl_frame(run_id: str, payload: FrameMlRequest):
         _thread_config(run_id),
         {"artifact_paths": paths, "trace": trace},
     )
+    snap_after = graph.get_state(_thread_config(run_id))
+    if snap_after and snap_after.values:
+        upsert_run(run_id, dict(snap_after.values))
     return {"ml_spec": ml_spec, "trace_entry": trace_entry}
 
 
@@ -328,6 +451,9 @@ def automl_train(run_id: str, payload: TrainAutoMlRequest):
         _thread_config(run_id),
         {"artifact_paths": paths, "trace": trace},
     )
+    snap_after = graph.get_state(_thread_config(run_id))
+    if snap_after and snap_after.values:
+        upsert_run(run_id, dict(snap_after.values))
     return lb_payload
 
 
@@ -366,6 +492,9 @@ def automl_train_stream(run_id: str, payload: TrainAutoMlRequest):
             trace = list((snap.values if snap else {}).get("trace", []))
             trace.append(trace_entry)
             graph.update_state(config, {"artifact_paths": paths, "trace": trace})
+            snap_after = graph.get_state(config)
+            if snap_after and snap_after.values:
+                upsert_run(run_id, dict(snap_after.values))
             event_q.put({"type": "complete", "payload": lb_payload})
         except Exception as exc:
             event_q.put({"type": "error", "message": str(exc)})
@@ -452,6 +581,9 @@ def automl_tune(run_id: str, payload: TuneModelRequest):
     trace = list(snapshot.values.get("trace", []))
     trace.append(trace_entry)
     graph.update_state(config, {"artifact_paths": paths, "trace": trace})
+    snap_after = graph.get_state(config)
+    if snap_after and snap_after.values:
+        upsert_run(run_id, dict(snap_after.values))
     return tune_payload
 
 

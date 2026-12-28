@@ -86,16 +86,22 @@ export default function HomePage() {
             >
               <Link
                 href="#upload"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#0F5132] px-5 py-2.5 text-sm font-medium text-white shadow-[0_8px_22px_rgba(15,81,50,0.22)] transition hover:-translate-y-0.5 hover:bg-[#0B3D27] active:scale-[0.98]"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#0F5132] px-5 py-2.5 text-sm font-medium text-white shadow-[0_10px_24px_rgba(15,81,50,0.22)] transition hover:-translate-y-0.5 hover:bg-[#0B3D27] active:scale-[0.98]"
               >
                 Upload a dataset
                 <ArrowDownRight className="h-4 w-4" />
               </Link>
               <Link
-                href="#pipeline"
-                className="inline-flex items-center gap-2 rounded-lg border border-[#D8D5CC] bg-white px-5 py-2.5 text-sm font-medium text-[#18181B] transition hover:border-[#0F766E] hover:text-[#0F766E]"
+                href="/history"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#D8D5CC] bg-white px-5 py-2.5 text-sm font-medium text-[#18181B] shadow-sm transition hover:-translate-y-0.5 hover:border-[#0F766E] hover:text-[#0F766E]"
               >
-                Explore the 9 agents
+                View run history
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#B7DFCA] bg-[#E6F5EE] px-4 py-2.5 text-sm font-medium text-[#0F5132] transition hover:-translate-y-0.5 hover:bg-[#D5EDE0]"
+              >
+                Sign in / Google
               </Link>
             </motion.div>
           </motion.div>

@@ -1,0 +1,319 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  AlertCircle,
+  ArrowUpRight,
+  BarChart3,
+  Clock,
+  Cpu,
+  Database,
+  Plus,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { useAuth } from "@/components/AuthContext";
+import { Navbar } from "@/components/Navbar";
+import { ScrollProgressBar } from "@/components/ScrollProgressBar";
+import { deleteRunById, listRuns } from "@/lib/api";
+import type { RunHistoryItem } from "@/lib/types";
+
+const STAGE_BADGE: Record<string, { label: string; bg: string; fg: string }> = {
+  report_ready: { label: "Report ready", bg: "#E6F5EE", fg: "#0F5132" },
+  cleaned: { label: "Cleaned", bg: "#E6F6F4", fg: "#0F766E" },
+  awaiting_cleaning_approval: {
+    label: "Awaiting Gate 1",
+    bg: "#FEF4DD",
+    fg: "#92400E",
+  },
+  profiled: { label: "Profiled", bg: "#EAF1FF", fg: "#1D4ED8" },
+};
+
+function formatDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+export default function HistoryPage() {
+  const { user, loading: authLoading } = useAuth();
+  const [runs, setRuns] = useState<RunHistoryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const loadRuns = useCallback(async (manual = false) => {
+    if (manual) setRefreshing(true);
+    else setLoading(true);
+    setError(null);
+    try {
+      const res = await listRuns();
+      setRuns(res.runs || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load run history.");
+    } finally {
+      setLoading(false);
+      setTimeout(() => setRefreshing(false), 400);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authLoading) return;
+    let active = true;
+    listRuns()
+      .then((res) => {
+        if (active) setRuns(res.runs || []);
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Could not load run history.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [authLoading, user]);
+
+  const handleDelete = async (runId: string) => {
+    try {
+      await deleteRunById(runId);
+      setRuns((prev) => prev.filter((r) => r.run_id !== runId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete run.");
+    }
+  };
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return runs;
+    return runs.filter(
+      (r) =>
+        r.dataset_name.toLowerCase().includes(q) ||
+        r.run_id.toLowerCase().includes(q)
+    );
+  }, [runs, query]);
+
+  return (
+    <div className="min-h-screen bg-[#FAF9F7]">
+      <ScrollProgressBar />
+      <Navbar />
+
+      <main className="mx-auto max-w-6xl px-6 py-12">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-8 flex flex-wrap items-end justify-between gap-4"
+        >
+          <div>
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#0F766E]">
+              Persistent SQLite Workspace
+            </p>
+            <h1 className="mt-2 font-serif text-4xl tracking-tight text-[#18181B] sm:text-5xl">
+              {user ? (
+                <>
+                  {user.name.split(" ")[0]}&apos;s{" "}
+                  <span className="italic text-[#0F5132]">dataset history</span>
+                </>
+              ) : (
+                <>
+                  Recent <span className="italic text-[#0F5132]">dataset runs</span>
+                </>
+              )}
+            </h1>
+            <p className="mt-2 text-sm text-[#52525B]">
+              {user
+                ? "All runs linked to your account persist across server restarts."
+                : "Sign in to keep a private personal history across sessions."}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {!user && (
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#B7DFCA] bg-[#E6F5EE] px-4 py-2 text-xs font-semibold text-[#0F5132] transition hover:bg-[#D5EDE0]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Sign in to save privately
+              </Link>
+            )}
+            <Link
+              href="/#upload"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F5132] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#0B3D27]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Analysis
+            </Link>
+            <button
+              type="button"
+              onClick={() => void loadRuns(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E2DA] bg-white px-3.5 py-2 text-xs font-medium text-[#18181B] transition hover:bg-[#F4F3EF]"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-[#0F5132]" : ""}`}
+              />
+              Refresh
+            </button>
+          </div>
+        </motion.div>
+
+        {/* Search Bar */}
+        <div className="relative mb-6 max-w-md">
+          <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#A1A1AA]" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search datasets or run IDs…"
+            className="w-full rounded-xl border border-[#E4E2DA] bg-white py-2.5 pl-10 pr-4 text-sm text-[#18181B] shadow-sm transition focus:border-[#0F5132] focus:outline-none"
+          />
+        </div>
+
+        {error && (
+          <div className="mb-6 flex items-start gap-2.5 rounded-xl border border-[#F5D0A9] bg-[#FFF8EB] px-4 py-3 text-sm text-[#92400E]">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {loading ? (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="skeleton-shimmer h-48 rounded-2xl border border-[#E4E2DA]"
+              />
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-[#D6D3CB] bg-white/80 px-6 py-20 text-center">
+            <Database className="mx-auto mb-3 h-8 w-8 text-[#A1A1AA]" />
+            <h3 className="font-serif text-2xl text-[#18181B]">No runs found yet</h3>
+            <p className="mt-1 text-sm text-[#52525B]">
+              Upload a CSV, Excel, or JSON dataset to start building your analytics history.
+            </p>
+            <Link
+              href="/#upload"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#0F5132] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#0B3D27]"
+            >
+              <Plus className="h-4 w-4" />
+              Upload first dataset
+            </Link>
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <AnimatePresence mode="popLayout">
+              {filtered.map((run, idx) => {
+                const badge = STAGE_BADGE[run.stage] || {
+                  label: run.stage,
+                  bg: "#F4F3EF",
+                  fg: "#52525B",
+                };
+                return (
+                  <motion.article
+                    key={run.run_id}
+                    layout
+                    initial={{ opacity: 0, y: 16 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.94 }}
+                    transition={{ delay: idx * 0.03, duration: 0.3 }}
+                    whileHover={{ y: -3 }}
+                    className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E4E2DA] bg-white p-5 shadow-[0_6px_24px_rgba(24,24,27,0.04)] transition-shadow hover:shadow-[0_14px_34px_rgba(24,24,27,0.09)]"
+                  >
+                    <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#0F5132] via-[#0F766E] to-[#1D4ED8] opacity-80" />
+
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span
+                          style={{ backgroundColor: badge.bg, color: badge.fg }}
+                          className="rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold"
+                        >
+                          {badge.label}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(run.run_id)}
+                          title="Delete run"
+                          className="rounded-lg p-1 text-[#A1A1AA] transition hover:bg-[#FDEFEA] hover:text-[#D95D39]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <h3 className="mt-3 truncate text-base font-semibold text-[#18181B]">
+                        {run.dataset_name}
+                      </h3>
+                      <p className="mt-0.5 font-mono text-[11px] text-[#71717A]">
+                        {run.row_count.toLocaleString()} rows · {run.column_count} cols
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {run.has_dashboard && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#EAF1FF] px-2 py-0.5 font-mono text-[10px] text-[#1D4ED8]">
+                            <BarChart3 className="h-3 w-3" />
+                            BI Ready
+                          </span>
+                        )}
+                        {run.has_automl && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#F3EEFF] px-2 py-0.5 font-mono text-[10px] text-[#6D28D9]">
+                            <Cpu className="h-3 w-3" />
+                            AutoML
+                          </span>
+                        )}
+                        {run.has_tuning && (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-[#E6F5EE] px-2 py-0.5 font-mono text-[10px] text-[#0F5132]">
+                            <Sparkles className="h-3 w-3" />
+                            Tuned
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 flex items-center justify-between border-t border-[#F0EEE8] pt-3.5">
+                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#71717A]">
+                        <Clock className="h-3 w-3" />
+                        {formatDate(run.updated_at)}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {run.has_dashboard && (
+                          <Link
+                            href={`/runs/${encodeURIComponent(run.run_id)}/dashboard`}
+                            className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#1D4ED8] hover:underline"
+                          >
+                            Charts
+                            <ArrowUpRight className="h-3 w-3" />
+                          </Link>
+                        )}
+                        <Link
+                          href={`/runs/${encodeURIComponent(run.run_id)}`}
+                          className="rounded-lg bg-[#18181B] px-3 py-1 text-[11px] font-medium text-white transition hover:bg-[#0F5132]"
+                        >
+                          Open
+                        </Link>
+                      </div>
+                    </div>
+                  </motion.article>
+                );
+              })}
+            </AnimatePresence>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

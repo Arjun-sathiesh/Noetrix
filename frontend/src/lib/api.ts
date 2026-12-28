@@ -1,4 +1,5 @@
 import type {
+  AuthUser,
   AutoMlResponse,
   ChartItem,
   ChartsArtifact,
@@ -10,6 +11,7 @@ import type {
   InsightsArtifact,
   MlSpec,
   ProfileArtifact,
+  RunHistoryItem,
   RunState,
   StatsTestsArtifact,
   TuningResponse,
@@ -17,6 +19,34 @@ import type {
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
+
+const TOKEN_KEY = "noetrix_auth_token";
+
+export function getStoredToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) window.localStorage.setItem(TOKEN_KEY, token);
+    else window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function authHeaders(extra?: HeadersInit): HeadersInit {
+  const token = getStoredToken();
+  const base: Record<string, string> = {};
+  if (token) base.Authorization = `Bearer ${token}`;
+  return { ...base, ...(extra as Record<string, string> | undefined) };
+}
 
 async function parseError(res: Response): Promise<string> {
   try {
@@ -39,7 +69,78 @@ export async function createRun(file: File): Promise<RunState> {
   form.append("file", file);
   const res = await fetch(`${API_BASE}/runs`, {
     method: "POST",
+    headers: authHeaders(),
     body: form,
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function listRuns(): Promise<{ runs: RunHistoryItem[]; authenticated: boolean }> {
+  const res = await fetch(`${API_BASE}/runs`, {
+    cache: "no-store",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function deleteRunById(runId: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/runs/${encodeURIComponent(runId)}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+}
+
+export async function authSignup(payload: {
+  email: string;
+  name: string;
+  password: string;
+}): Promise<{ user: AuthUser; token: string }> {
+  const res = await fetch(`${API_BASE}/auth/signup`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function authLogin(payload: {
+  email: string;
+  password: string;
+}): Promise<{ user: AuthUser; token: string }> {
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function authGoogle(idToken: string): Promise<{ user: AuthUser; token: string }> {
+  const res = await fetch(`${API_BASE}/auth/google`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id_token: idToken }),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function authLogout(): Promise<void> {
+  await fetch(`${API_BASE}/auth/logout`, {
+    method: "POST",
+    headers: authHeaders(),
+  }).catch(() => {});
+}
+
+export async function authMe(): Promise<{ user: AuthUser }> {
+  const res = await fetch(`${API_BASE}/auth/me`, {
+    cache: "no-store",
+    headers: authHeaders(),
   });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json();
