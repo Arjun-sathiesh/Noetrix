@@ -120,6 +120,33 @@ def _suggest_params(
             params["random_state"] = 42
             if allow_class_weight:
                 params["class_weight"] = trial.suggest_categorical("class_weight", ["balanced", None])
+    elif model_key in {"xgboost_cls", "xgboost_reg"}:
+        params = {
+            "n_estimators": trial.suggest_int("n_estimators", 60, 220, step=20),
+            "max_depth": trial.suggest_int("max_depth", 3, 9),
+            "learning_rate": trial.suggest_float("learning_rate", 0.02, 0.25, log=True),
+            "subsample": trial.suggest_float("subsample", 0.6, 1.0),
+            "colsample_bytree": trial.suggest_float("colsample_bytree", 0.6, 1.0),
+            "reg_lambda": trial.suggest_float("reg_lambda", 1e-3, 10.0, log=True),
+            "random_state": 42,
+            "n_jobs": 1,
+        }
+        if model_key == "xgboost_cls":
+            params["eval_metric"] = "logloss"
+    elif model_key in {"lightgbm_cls", "lightgbm_reg"}:
+        params = {
+            "n_estimators": trial.suggest_int("n_estimators", 60, 220, step=20),
+            "num_leaves": trial.suggest_int("num_leaves", 15, 63),
+            "learning_rate": trial.suggest_float("learning_rate", 0.02, 0.25, log=True),
+            "subsample": trial.suggest_float("subsample", 0.6, 1.0),
+            "colsample_bytree": trial.suggest_float("colsample_bytree", 0.6, 1.0),
+            "reg_lambda": trial.suggest_float("reg_lambda", 1e-3, 10.0, log=True),
+            "random_state": 42,
+            "n_jobs": 1,
+            "verbose": -1,
+        }
+        if model_key == "lightgbm_cls" and allow_class_weight:
+            params["class_weight"] = trial.suggest_categorical("class_weight", ["balanced", None])
     if model_key.startswith("kmeans"):
         return {
             "n_clusters": trial.suggest_int("n_clusters", 2, 12),

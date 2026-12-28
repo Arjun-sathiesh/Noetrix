@@ -120,7 +120,12 @@ def get_regression_models() -> list[ModelSpec]:
                 family="Boosting",
                 library="xgboost",
                 builder=lambda p: XGBRegressor(**p),
-                default_params={"n_estimators": 150, "random_state": 42, "n_jobs": -1},
+                default_params={
+                    "n_estimators": 120,
+                    "max_depth": 5,
+                    "random_state": 42,
+                    "n_jobs": 1,
+                },
             )
         )
     except ImportError:
@@ -136,7 +141,13 @@ def get_regression_models() -> list[ModelSpec]:
                 family="Boosting",
                 library="lightgbm",
                 builder=lambda p: LGBMRegressor(**p),
-                default_params={"n_estimators": 150, "random_state": 42, "verbose": -1},
+                default_params={
+                    "n_estimators": 120,
+                    "num_leaves": 31,
+                    "random_state": 42,
+                    "n_jobs": 1,
+                    "verbose": -1,
+                },
             )
         )
     except ImportError:

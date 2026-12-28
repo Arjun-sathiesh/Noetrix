@@ -126,10 +126,11 @@ def get_classification_models() -> list[ModelSpec]:
                 library="xgboost",
                 builder=lambda p: XGBClassifier(**p),
                 default_params={
-                    "n_estimators": 150,
+                    "n_estimators": 120,
+                    "max_depth": 5,
                     "eval_metric": "logloss",
                     "random_state": 42,
-                    "n_jobs": -1,
+                    "n_jobs": 1,
                 },
             )
         )
@@ -146,7 +147,13 @@ def get_classification_models() -> list[ModelSpec]:
                 family="Boosting",
                 library="lightgbm",
                 builder=lambda p: LGBMClassifier(**p),
-                default_params={"n_estimators": 150, "random_state": 42, "verbose": -1},
+                default_params={
+                    "n_estimators": 120,
+                    "num_leaves": 31,
+                    "random_state": 42,
+                    "n_jobs": 1,
+                    "verbose": -1,
+                },
             )
         )
     except ImportError:
