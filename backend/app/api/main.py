@@ -17,6 +17,7 @@ from pydantic import BaseModel
 
 from app.agents.automl_agent import run_automl_agent
 from app.agents.ml_framing_agent import frame_ml_problem
+from app.agents.tuning_explain_agent import run_tuning_agent
 from app.core.artifacts import ArtifactStore
 from app.core.config import get_settings
 from app.core.llm import has_llm_credentials
@@ -65,6 +66,14 @@ class FrameMlRequest(BaseModel):
 
 class TrainAutoMlRequest(BaseModel):
     ml_spec: MlSpec
+
+
+class TuneModelRequest(BaseModel):
+    model_key: str
+    n_trials: int = 12
+    allow_class_weight: bool = True
+    baseline_score: float | None = None
+    ml_spec: MlSpec | None = None
 
 
 def _thread_config(run_id: str) -> dict:
@@ -391,4 +400,84 @@ def download_trained_model(run_id: str, model_key: str):
         content=path.read_bytes(),
         media_type="application/octet-stream",
         headers={"Content-Disposition": f'attachment; filename="{safe_key}_{run_id}.joblib"'},
+    )
+
+
+@app.post("/runs/{run_id}/automl/tune")
+def automl_tune(run_id: str, payload: TuneModelRequest):
+    """Agent 8 (HITL Gate 3): Optuna hyperparameter tuning, explainability & predict.py."""
+    graph = get_orchestrator()
+    config = _thread_config(run_id)
+    snapshot = graph.get_state(config)
+    if not snapshot or not snapshot.values:
+        raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found.")
+
+    raw_path = snapshot.values.get("raw_data_path")
+    if not raw_path:
+        raise HTTPException(status_code=404, detail=f"Raw dataset missing for run {run_id!r}.")
+
+    store = ArtifactStore()
+    paths = dict(snapshot.values.get("artifact_paths", {}))
+
+    if payload.ml_spec is not None:
+        ml_spec = payload.ml_spec.model_dump()
+    elif "leaderboard" in paths:
+        ml_spec = store.load_json(paths["leaderboard"]).get("ml_spec")
+    elif "ml_spec" in paths:
+        ml_spec = store.load_json(paths["ml_spec"])
+    else:
+        raise HTTPException(status_code=400, detail="No ML specification found. Frame and train a model first.")
+
+    raw_df = store.load_parquet(raw_path)
+    run_dir = store.run_dir(run_id)
+
+    try:
+        results, insight, trace_entry = run_tuning_agent(
+            df=raw_df,
+            ml_spec=ml_spec,
+            model_key=payload.model_key,
+            run_id=run_id,
+            run_dir=run_dir,
+            n_trials=payload.n_trials,
+            allow_class_weight=payload.allow_class_weight,
+            baseline_score=payload.baseline_score,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    tune_payload = {"results": results, "insight": insight}
+    tune_path = store.save_json(run_id, "tuning_result.json", tune_payload)
+    paths["tuning_result"] = tune_path
+
+    trace = list(snapshot.values.get("trace", []))
+    trace.append(trace_entry)
+    graph.update_state(config, {"artifact_paths": paths, "trace": trace})
+    return tune_payload
+
+
+@app.get("/runs/{run_id}/automl/tuned-model/download")
+def download_tuned_model(run_id: str):
+    """Download the Optuna-tuned full-dataset joblib pipeline."""
+    store = ArtifactStore()
+    path = store.run_dir(run_id) / "tuned_model.joblib"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Tuned model artifact not found.")
+    return Response(
+        content=path.read_bytes(),
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="tuned_model_{run_id}.joblib"'},
+    )
+
+
+@app.get("/runs/{run_id}/automl/predict-script/download")
+def download_predict_script(run_id: str):
+    """Download ready-to-run predict.py inference script."""
+    store = ArtifactStore()
+    path = store.run_dir(run_id) / "predict.py"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Inference script not found.")
+    return Response(
+        content=path.read_text(encoding="utf-8"),
+        media_type="text/x-python; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="predict_{run_id}.py"'},
     )

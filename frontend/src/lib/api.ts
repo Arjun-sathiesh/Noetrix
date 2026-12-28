@@ -12,6 +12,7 @@ import type {
   ProfileArtifact,
   RunState,
   StatsTestsArtifact,
+  TuningResponse,
 } from "./types";
 
 const API_BASE =
@@ -285,4 +286,34 @@ export async function trainAutoMlModelsStream(
 
 export function getModelDownloadUrl(runId: string, modelKey: string): string {
   return `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/models/${encodeURIComponent(modelKey)}/download`;
+}
+
+export async function tuneAutoMlModel(
+  runId: string,
+  payload: {
+    model_key: string;
+    n_trials: number;
+    allow_class_weight: boolean;
+    baseline_score?: number | null;
+    ml_spec?: MlSpec;
+  }
+): Promise<TuningResponse> {
+  const res = await fetch(
+    `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/tune`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export function getTunedModelDownloadUrl(runId: string): string {
+  return `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/tuned-model/download`;
+}
+
+export function getPredictScriptDownloadUrl(runId: string): string {
+  return `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/predict-script/download`;
 }

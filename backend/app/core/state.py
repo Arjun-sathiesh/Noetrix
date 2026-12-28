@@ -107,6 +107,15 @@ class AutoMlExplanation(BaseModel):
     next_steps: list[str] = Field(default_factory=list)
 
 
+class TuningInsight(BaseModel):
+    """Plain-English tuning & explainability narrative produced by Agent 8."""
+
+    summary: str
+    improvement_analysis: str
+    top_drivers_narrative: list[str] = Field(default_factory=list)
+    bias_or_leakage_notes: list[str] = Field(default_factory=list)
+
+
 class RunState(TypedDict, total=False):
     """Compact shared state passed across LangGraph agents (never holds raw CSV rows)."""
 

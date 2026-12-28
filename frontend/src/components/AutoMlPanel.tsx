@@ -25,6 +25,7 @@ import type {
   MlSpeedPreset,
   MlTaskType,
 } from "@/lib/types";
+import { TuningExplainPanel } from "./TuningExplainPanel";
 
 interface AutoMlPanelProps {
   runId: string;
@@ -695,6 +696,14 @@ export function AutoMlPanel({ runId, columns, onUpdated }: AutoMlPanelProps) {
               </ul>
             </div>
           )}
+
+          {/* Slice 5: HITL Gate 3 — Optuna Tuning & Explainability */}
+          <TuningExplainPanel
+            runId={runId}
+            mlSpec={output.ml_spec}
+            leaderboard={output.results.leaderboard}
+            onUpdated={onUpdated}
+          />
         </motion.div>
       )}
     </div>

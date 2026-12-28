@@ -276,6 +276,43 @@ export interface AutoMlResponse {
   };
 }
 
+export interface FeatureImportanceItem {
+  feature: string;
+  importance: number;
+  std: number;
+}
+
+export interface TuningResponse {
+  results: {
+    model_key: string;
+    model_name: string;
+    task_type: MlTaskType;
+    primary_metric: string;
+    higher_is_better: boolean;
+    n_trials_completed: number;
+    cv_folds_used: number;
+    tune_rows: number;
+    refit_total_rows: number;
+    baseline_score: number | null;
+    tuned_cv_score: number | null;
+    tuned_train_score: number | null;
+    score_delta: number | null;
+    improved: boolean;
+    best_params: Record<string, string | number | boolean | null>;
+    class_weight_selected: string | null;
+    trial_history: { trial: number; score: number | null; params: Record<string, unknown> }[];
+    explainability_method: string;
+    feature_importance: FeatureImportanceItem[];
+    duration_ms: number;
+  };
+  insight: {
+    summary: string;
+    improvement_analysis: string;
+    top_drivers_narrative: string[];
+    bias_or_leakage_notes: string[];
+  };
+}
+
 export interface ChartsArtifact {
   charts: ChartItem[];
 }

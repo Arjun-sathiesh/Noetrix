@@ -1,0 +1,321 @@
+"use client";
+
+import { useState } from "react";
+import { motion } from "framer-motion";
+import {
+  AlertCircle,
+  BarChart3,
+  CheckCircle2,
+  Code2,
+  Download,
+  Loader2,
+  SlidersHorizontal,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
+import {
+  getPredictScriptDownloadUrl,
+  getTunedModelDownloadUrl,
+  tuneAutoMlModel,
+} from "@/lib/api";
+import type { LeaderboardEntry, MlSpec, TuningResponse } from "@/lib/types";
+
+interface TuningExplainPanelProps {
+  runId: string;
+  mlSpec: MlSpec;
+  leaderboard: LeaderboardEntry[];
+  onUpdated?: () => void;
+}
+
+export function TuningExplainPanel({
+  runId,
+  mlSpec,
+  leaderboard,
+  onUpdated,
+}: TuningExplainPanelProps) {
+  const [selectedKey, setSelectedKey] = useState(leaderboard[0]?.key || "");
+  const [nTrials, setNTrials] = useState(12);
+  const [allowClassWeight, setAllowClassWeight] = useState(true);
+  const [tuning, setTuning] = useState(false);
+  const [result, setResult] = useState<TuningResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (mlSpec.task_type === "clustering" || leaderboard.length === 0) {
+    return null;
+  }
+
+  const selectedEntry = leaderboard.find((m) => m.key === selectedKey);
+
+  const handleTune = async () => {
+    if (!selectedKey) return;
+    setTuning(true);
+    setError(null);
+    try {
+      const res = await tuneAutoMlModel(runId, {
+        model_key: selectedKey,
+        n_trials: nTrials,
+        allow_class_weight: allowClassWeight,
+        baseline_score: selectedEntry?.cv_score ?? null,
+        ml_spec: mlSpec,
+      });
+      setResult(res);
+      onUpdated?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Optuna tuning failed.");
+    } finally {
+      setTuning(false);
+    }
+  };
+
+  const maxImp = Math.max(
+    ...(result?.results.feature_importance.map((f) => Math.max(0, f.importance)) || [0.001]),
+    0.001
+  );
+
+  return (
+    <div className="space-y-5">
+      {/* HITL Gate 3 Controls */}
+      <div className="rounded-2xl border border-[#BFD4FF] bg-[#EAF1FF]/55 p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
+              <SlidersHorizontal className="h-4 w-4" />
+            </div>
+            <div>
+              <h4 className="text-sm font-semibold text-[#18181B]">
+                HITL Gate 3 — Optuna Tuning &amp; Explainability (Agent 8)
+              </h4>
+              <p className="mt-0.5 text-xs text-[#52525B]">
+                Tune regularization &amp; optional class balancing to reduce overfitting/imbalance,
+                then inspect top predictive features and export a ready-to-run{" "}
+                <code className="font-mono text-[11px]">predict.py</code> script.
+              </p>
+            </div>
+          </div>
+          <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1D4ED8]">
+            Slice 5
+          </span>
+        </div>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-xs">
+            <span className="mb-1 block font-mono text-[10px] uppercase text-[#52525B]">
+              Model to Tune
+            </span>
+            <select
+              value={selectedKey}
+              onChange={(e) => setSelectedKey(e.target.value)}
+              className="w-full rounded-lg border border-[#D4D2C9] bg-white px-3 py-2 text-xs text-[#18181B]"
+            >
+              {leaderboard.map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.name} ({m.cv_score})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="text-xs">
+            <span className="mb-1 block font-mono text-[10px] uppercase text-[#52525B]">
+              Optuna Trials ({nTrials})
+            </span>
+            <input
+              type="range"
+              min={6}
+              max={30}
+              step={2}
+              value={nTrials}
+              onChange={(e) => setNTrials(Number(e.target.value))}
+              className="mt-2.5 w-full accent-[#1D4ED8]"
+            />
+          </label>
+
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#D8E5FC] bg-white px-3.5 py-2 text-xs text-[#18181B]">
+            <input
+              type="checkbox"
+              checked={allowClassWeight}
+              onChange={(e) => setAllowClassWeight(e.target.checked)}
+              className="h-4 w-4 accent-[#0F5132]"
+            />
+            <span>
+              <strong className="block text-[11px]">Test class balancing</strong>
+              <span className="text-[10px] text-[#71717A]">
+                Mitigates imbalanced targets
+              </span>
+            </span>
+          </label>
+
+          <div className="flex items-end">
+            <button
+              type="button"
+              disabled={tuning}
+              onClick={() => void handleTune()}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2.5 text-xs font-medium text-white shadow-sm transition hover:bg-[#1E40AF] disabled:opacity-60"
+            >
+              {tuning ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Tuning {nTrials} trials…
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Tune &amp; Explain
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {error && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-[#F5D0A9] bg-[#FFF8EB] px-4 py-3 text-sm text-[#92400E]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Results: Before vs After + Best Params + Feature Importance + Downloads */}
+      {result && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="space-y-5"
+        >
+          {/* Before vs After Banner */}
+          <div className="rounded-2xl border border-[#B7DFCA] bg-[#E6F5EE]/70 p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#0F5132]">
+                  <TrendingUp className="h-4 w-4" />
+                  <span>Before vs. After Tuning · {result.results.model_name}</span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-4">
+                  <div>
+                    <p className="font-mono text-[10px] uppercase text-[#52525B]">
+                      Baseline CV
+                    </p>
+                    <p className="font-serif text-3xl text-[#52525B]">
+                      {result.results.baseline_score ?? "—"}
+                    </p>
+                  </div>
+                  <span className="font-mono text-lg text-[#71717A]">→</span>
+                  <div>
+                    <p className="font-mono text-[10px] uppercase text-[#0F5132]">
+                      Tuned CV ({result.results.primary_metric})
+                    </p>
+                    <p className="font-serif text-3xl text-[#0F5132]">
+                      {result.results.tuned_cv_score}
+                    </p>
+                  </div>
+                  {result.results.score_delta !== null && (
+                    <span
+                      className={`rounded-full px-3 py-1 font-mono text-xs font-semibold ${
+                        result.results.improved
+                          ? "bg-[#0F5132] text-white"
+                          : "bg-white text-[#52525B]"
+                      }`}
+                    >
+                      {result.results.score_delta >= 0 ? "+" : ""}
+                      {result.results.score_delta}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-3 text-xs leading-relaxed text-[#18181B]">
+                  {result.insight.improvement_analysis}
+                </p>
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#B7DFCA] bg-white px-3 py-0.5 font-mono text-[10px] font-semibold text-[#0F5132]">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Refit on all {result.results.refit_total_rows.toLocaleString()} rows
+                  {result.results.class_weight_selected === "balanced"
+                    ? " · class_weight='balanced'"
+                    : ""}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={getTunedModelDownloadUrl(runId)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F5132] px-4 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-[#0B3D27]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  tuned_model.joblib
+                </a>
+                <a
+                  href={getPredictScriptDownloadUrl(runId)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#B7DFCA] bg-white px-4 py-2 text-xs font-medium text-[#0F5132] transition hover:bg-[#E6F5EE]"
+                >
+                  <Code2 className="h-3.5 w-3.5" />
+                  predict.py
+                </a>
+              </div>
+            </div>
+
+            {/* Best Params Chips */}
+            <div className="mt-4 flex flex-wrap gap-1.5 border-t border-[#CBE5D6] pt-3">
+              {Object.entries(result.results.best_params).map(([k, v]) => (
+                <code
+                  key={k}
+                  className="rounded-md border border-[#CBE5D6] bg-white px-2.5 py-0.5 font-mono text-[10px] text-[#0F5132]"
+                >
+                  {k}={String(v)}
+                </code>
+              ))}
+            </div>
+          </div>
+
+          {/* Explainability Feature Importance Chart */}
+          <div className="rounded-2xl border border-[#E4E2DA] bg-white p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#18181B]">
+                <BarChart3 className="h-4 w-4 text-[#D95D39]" />
+                <span>Top Predictive Drivers (Feature Importance)</span>
+              </div>
+              <span className="rounded-full bg-[#F4F3EF] px-2.5 py-0.5 font-mono text-[10px] text-[#52525B]">
+                {result.results.explainability_method}
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              {result.results.feature_importance.slice(0, 12).map((item, idx) => {
+                const widthPct = Math.max(
+                  2,
+                  Math.round((Math.max(0, item.importance) / maxImp) * 100)
+                );
+                return (
+                  <div key={item.feature} className="grid grid-cols-12 items-center gap-3 text-xs">
+                    <span className="col-span-4 truncate font-mono font-medium text-[#18181B] sm:col-span-3">
+                      {item.feature}
+                    </span>
+                    <div className="col-span-6 h-3 overflow-hidden rounded-full bg-[#F4F3EF] sm:col-span-7">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${widthPct}%` }}
+                        transition={{ delay: idx * 0.04, duration: 0.45 }}
+                        className="h-full rounded-full bg-gradient-to-r from-[#0F5132] via-[#0F766E] to-[#D95D39]"
+                      />
+                    </div>
+                    <span className="col-span-2 text-right font-mono text-[11px] text-[#52525B]">
+                      {item.importance.toFixed(4)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {result.insight.top_drivers_narrative.length > 0 && (
+              <div className="mt-5 rounded-xl border border-[#EAE7DE] bg-[#FAF9F7] p-4 text-xs text-[#52525B]">
+                <p className="font-semibold text-[#18181B]">Agent 8 Explanation</p>
+                <ul className="mt-2 list-disc space-y-1 pl-4">
+                  {result.insight.top_drivers_narrative.map((n, i) => (
+                    <li key={i}>{n}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </motion.div>
+      )}
+    </div>
+  );
+}
