@@ -120,6 +120,31 @@ def _suggest_params(
             params["random_state"] = 42
             if allow_class_weight:
                 params["class_weight"] = trial.suggest_categorical("class_weight", ["balanced", None])
+    if model_key.startswith("kmeans"):
+        return {
+            "n_clusters": trial.suggest_int("n_clusters", 2, 12),
+            "init": trial.suggest_categorical("init", ["k-means++", "random"]),
+            "n_init": 10,
+            "random_state": 42,
+        }
+    if model_key.startswith("gmm"):
+        return {
+            "n_components": trial.suggest_int("n_components", 2, 12),
+            "covariance_type": trial.suggest_categorical(
+                "covariance_type", ["full", "tied", "diag", "spherical"]
+            ),
+            "random_state": 42,
+        }
+    if model_key.startswith("agglomerative"):
+        return {
+            "n_clusters": trial.suggest_int("n_clusters", 2, 12),
+            "linkage": trial.suggest_categorical("linkage", ["ward", "complete", "average"]),
+        }
+    if model_key == "dbscan":
+        return {
+            "eps": trial.suggest_float("eps", 0.2, 2.5, log=True),
+            "min_samples": trial.suggest_int("min_samples", 3, 20),
+        }
     return params
 
 
@@ -254,6 +279,216 @@ def _compute_feature_importance(
     return "permutation_importance", items[:15]
 
 
+def _build_clustering_estimator(model_key: str, params: dict[str, Any]):
+    from sklearn.cluster import AgglomerativeClustering, DBSCAN, KMeans
+    from sklearn.mixture import GaussianMixture
+
+    if model_key.startswith("kmeans"):
+        return KMeans(**params), "K-Means"
+    if model_key.startswith("gmm"):
+        return GaussianMixture(**params), "Gaussian Mixture"
+    if model_key.startswith("agglomerative"):
+        return AgglomerativeClustering(**params), "Agglomerative"
+    if model_key == "dbscan":
+        return DBSCAN(**params), "DBSCAN"
+    raise ValueError(f"Unsupported clustering model key: {model_key!r}")
+
+
+def _cluster_feature_separation(
+    X_raw: pd.DataFrame, labels: np.ndarray
+) -> list[dict[str, Any]]:
+    """
+    Compute unsupervised feature separation (eta-squared: between-cluster / total variance)
+    so users see which original features best distinguish the discovered clusters.
+    """
+    items: list[dict[str, Any]] = []
+    uniq = [c for c in np.unique(labels) if c != -1]
+    if len(uniq) < 2:
+        return items
+
+    for col in X_raw.columns:
+        if not pd.api.types.is_numeric_dtype(X_raw[col]) or pd.api.types.is_bool_dtype(X_raw[col]):
+            continue
+        vals = pd.to_numeric(X_raw[col], errors="coerce").to_numpy()
+        valid = ~np.isnan(vals) & ~np.isinf(vals) & (labels != -1)
+        if valid.sum() < 6:
+            continue
+        v = vals[valid]
+        lbl = labels[valid]
+        grand_mean = float(np.mean(v))
+        ss_total = float(np.sum((v - grand_mean) ** 2))
+        if ss_total <= 0:
+            continue
+        ss_between = 0.0
+        for c in uniq:
+            mask = lbl == c
+            if mask.sum() == 0:
+                continue
+            ss_between += float(mask.sum()) * (float(np.mean(v[mask])) - grand_mean) ** 2
+        eta2 = _safe_float(ss_between / ss_total, 4)
+        if eta2 is not None:
+            items.append({"feature": str(col), "importance": eta2, "std": 0.0})
+
+    items.sort(key=lambda x: x["importance"], reverse=True)
+    return items[:15]
+
+
+def _run_clustering_tuning(
+    df: pd.DataFrame,
+    ml_spec: dict[str, Any],
+    model_key: str,
+    run_id: str,
+    run_dir: Path,
+    n_trials: int,
+    baseline_score: float | None,
+) -> dict[str, Any]:
+    from sklearn.metrics import davies_bouldin_score, silhouette_score
+
+    excluded = list(ml_spec.get("excluded_columns") or [])
+    full_work = df.drop_duplicates().copy()
+    total_rows = int(len(full_work))
+    if total_rows < 10:
+        raise ValueError("Clustering tuning requires at least 10 rows.")
+
+    work = full_work.sample(n=min(total_rows, 8000), random_state=42) if total_rows > 8000 else full_work
+    X_work = _prepare_features(work, excluded)
+    preprocessor, _, _ = _build_preprocessor(X_work)
+    X_mat = preprocessor.fit_transform(X_work)
+
+    # Fast subsample for Optuna search on wide/large datasets
+    if X_mat.shape[0] > 2500:
+        rng = np.random.default_rng(42)
+        idx_sub = rng.choice(X_mat.shape[0], size=2500, replace=False)
+        X_search = X_mat[idx_sub]
+    else:
+        X_search = X_mat
+
+    started = time.perf_counter()
+    trial_history: list[dict[str, Any]] = []
+    _, display_name = _build_clustering_estimator(model_key, _dummy_cluster_params(model_key))
+
+    def objective(trial: optuna.Trial) -> float:
+        params = _suggest_params(trial, model_key, "clustering", False)
+        with threadpool_limits(limits=1):
+            est, _ = _build_clustering_estimator(model_key, params)
+            labels = est.fit_predict(X_search)
+        uniq = set(labels) - {-1}
+        if len(uniq) < 2 or len(uniq) >= len(X_search) - 1:
+            raise optuna.TrialPruned()
+        sil = float(silhouette_score(X_search, labels))
+        if math.isnan(sil) or math.isinf(sil):
+            raise optuna.TrialPruned()
+        trial_history.append(
+            {
+                "trial": trial.number + 1,
+                "score": _safe_float(sil),
+                "params": {
+                    k: (v if isinstance(v, (int, float, str, bool)) or v is None else str(v))
+                    for k, v in params.items()
+                    if k not in {"random_state", "n_init"}
+                },
+            }
+        )
+        return sil
+
+    study = optuna.create_study(
+        direction="maximize",
+        sampler=optuna.samplers.TPESampler(seed=42),
+    )
+    study.optimize(objective, n_trials=n_trials, show_progress_bar=False)
+
+    completed_trials = [t for t in study.trials if t.state == optuna.trial.TrialState.COMPLETE]
+    if not completed_trials:
+        raise ValueError("All Optuna clustering trials produced fewer than 2 valid clusters.")
+
+    best_params = dict(study.best_params)
+    if model_key.startswith("kmeans"):
+        best_params.update({"n_init": 10, "random_state": 42})
+    elif model_key.startswith("gmm"):
+        best_params.update({"random_state": 42})
+
+    best_est, display_name = _build_clustering_estimator(model_key, best_params)
+    with threadpool_limits(limits=1):
+        final_labels = best_est.fit_predict(X_mat)
+
+    tuned_sil = _safe_float(silhouette_score(X_mat, final_labels))
+    tuned_db = _safe_float(davies_bouldin_score(X_mat, final_labels))
+
+    unique_lbls, counts = np.unique(final_labels, return_counts=True)
+    cluster_sizes = {
+        ("Noise" if int(c) == -1 else f"Cluster {int(c)}"): int(cnt)
+        for c, cnt in zip(unique_lbls, counts)
+    }
+
+    run_dir.mkdir(parents=True, exist_ok=True)
+    tuned_model_path = run_dir / "tuned_model.joblib"
+    pipe = Pipeline([("preprocessor", preprocessor), ("model", best_est)])
+    joblib.dump(
+        {"pipeline": pipe, "label_encoder": None, "task_type": "clustering"},
+        tuned_model_path,
+    )
+
+    top_features = _cluster_feature_separation(X_work, final_labels)
+    script_text = _generate_predict_script(
+        model_name=display_name,
+        task_type="clustering",
+        target_col=None,
+        excluded_cols=excluded,
+        run_id=run_id,
+    )
+    predict_path = run_dir / "predict.py"
+    predict_path.write_text(script_text, encoding="utf-8")
+
+    delta: float | None = None
+    improved = False
+    if baseline_score is not None and tuned_sil is not None:
+        raw_delta = tuned_sil - baseline_score
+        delta = round(raw_delta, 4)
+        improved = raw_delta > 0
+
+    clean_best = {
+        k: (v if isinstance(v, (int, float, str, bool)) or v is None else str(v))
+        for k, v in study.best_params.items()
+    }
+
+    return {
+        "model_key": model_key,
+        "model_name": display_name,
+        "task_type": "clustering",
+        "primary_metric": "silhouette",
+        "higher_is_better": True,
+        "n_trials_completed": len(completed_trials),
+        "cv_folds_used": 1,
+        "tune_rows": int(X_search.shape[0]),
+        "refit_total_rows": int(len(X_work)),
+        "baseline_score": _safe_float(baseline_score),
+        "tuned_cv_score": tuned_sil,
+        "tuned_train_score": tuned_sil,
+        "davies_bouldin": tuned_db,
+        "cluster_sizes": cluster_sizes,
+        "score_delta": delta,
+        "improved": improved,
+        "best_params": clean_best,
+        "class_weight_selected": None,
+        "trial_history": trial_history,
+        "explainability_method": "cluster_eta_squared",
+        "feature_importance": top_features,
+        "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+        "tuned_model_path": str(tuned_model_path),
+        "predict_script_path": str(predict_path),
+    }
+
+
+def _dummy_cluster_params(model_key: str) -> dict[str, Any]:
+    if model_key.startswith("kmeans"):
+        return {"n_clusters": 3, "random_state": 42}
+    if model_key.startswith("gmm"):
+        return {"n_components": 3, "random_state": 42}
+    if model_key.startswith("agglomerative"):
+        return {"n_clusters": 3}
+    return {"eps": 0.9, "min_samples": 5}
+
+
 def run_optuna_tuning_and_explain(
     df: pd.DataFrame,
     ml_spec: dict[str, Any],
@@ -265,12 +500,22 @@ def run_optuna_tuning_and_explain(
     baseline_score: float | None = None,
 ) -> dict[str, Any]:
     """
-    Tune the selected model with Optuna using leak-free cached CV folds,
-    refit on 100% of rows, compute feature importances, and emit predict.py.
+    Tune the selected model with Optuna using leak-free cached CV folds (or Silhouette
+    score for clustering), refit, compute feature importances, and emit predict.py.
     """
     task_type = ml_spec["task_type"]
+    n_trials = max(4, min(int(n_trials), 40))
+
     if task_type == "clustering":
-        raise ValueError("Optuna supervised tuning currently supports classification and regression tasks.")
+        return _run_clustering_tuning(
+            df=df,
+            ml_spec=ml_spec,
+            model_key=model_key,
+            run_id=run_id,
+            run_dir=run_dir,
+            n_trials=n_trials,
+            baseline_score=baseline_score,
+        )
 
     target_col = ml_spec.get("target_column")
     excluded = list(ml_spec.get("excluded_columns") or [])

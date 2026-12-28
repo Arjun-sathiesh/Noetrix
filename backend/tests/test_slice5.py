@@ -103,3 +103,39 @@ def test_fastapi_tune_and_artifact_downloads(tmp_path: Path, monkeypatch):
     script_dl = client.get(f"/runs/{run_id}/automl/predict-script/download")
     assert script_dl.status_code == 200
     assert "tuned_model.joblib" in script_dl.text
+
+
+def test_optuna_clustering_tuning_and_feature_separation(tmp_path: Path):
+    rng = np.random.default_rng(99)
+    # 3 distinct synthetic clusters
+    c1 = rng.normal([0, 0], 0.5, size=(40, 2))
+    c2 = rng.normal([6, 6], 0.5, size=(40, 2))
+    c3 = rng.normal([0, 6], 0.5, size=(40, 2))
+    arr = np.vstack([c1, c2, c3])
+    df = pd.DataFrame({"feat_a": arr[:, 0], "feat_b": arr[:, 1]})
+
+    spec = {
+        "goal": "Segment data into natural clusters",
+        "task_type": "clustering",
+        "target_column": None,
+        "metric": "silhouette",
+        "cv_folds": 3,
+        "excluded_columns": [],
+    }
+    res = run_optuna_tuning_and_explain(
+        df=df,
+        ml_spec=spec,
+        model_key="kmeans_3",
+        run_id="cluster_tune_test",
+        run_dir=tmp_path,
+        n_trials=6,
+        allow_class_weight=False,
+        baseline_score=0.5,
+    )
+    assert res["task_type"] == "clustering"
+    assert res["tuned_cv_score"] > 0.6
+    assert "n_clusters" in res["best_params"]
+    assert len(res["feature_importance"]) == 2
+    assert len(res["cluster_sizes"]) >= 2
+    assert Path(res["tuned_model_path"]).exists()
+    assert Path(res["predict_script_path"]).exists()

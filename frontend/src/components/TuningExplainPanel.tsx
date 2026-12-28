@@ -40,10 +40,11 @@ export function TuningExplainPanel({
   const [result, setResult] = useState<TuningResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (mlSpec.task_type === "clustering" || leaderboard.length === 0) {
+  if (leaderboard.length === 0) {
     return null;
   }
 
+  const isClustering = mlSpec.task_type === "clustering";
   const selectedEntry = leaderboard.find((m) => m.key === selectedKey);
 
   const handleTune = async () => {
@@ -130,20 +131,31 @@ export function TuningExplainPanel({
             />
           </label>
 
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#D8E5FC] bg-white px-3.5 py-2 text-xs text-[#18181B]">
-            <input
-              type="checkbox"
-              checked={allowClassWeight}
-              onChange={(e) => setAllowClassWeight(e.target.checked)}
-              className="h-4 w-4 accent-[#0F5132]"
-            />
-            <span>
-              <strong className="block text-[11px]">Test class balancing</strong>
-              <span className="text-[10px] text-[#71717A]">
-                Mitigates imbalanced targets
+          {isClustering ? (
+            <div className="flex items-center rounded-lg border border-[#D8E5FC] bg-white px-3.5 py-2 text-xs text-[#1D4ED8]">
+              <span>
+                <strong className="block text-[11px]">Optimizing Silhouette</strong>
+                <span className="text-[10px] text-[#52525B]">
+                  Tunes k / linkage / eps &amp; cluster separation
+                </span>
               </span>
-            </span>
-          </label>
+            </div>
+          ) : (
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#D8E5FC] bg-white px-3.5 py-2 text-xs text-[#18181B]">
+              <input
+                type="checkbox"
+                checked={allowClassWeight}
+                onChange={(e) => setAllowClassWeight(e.target.checked)}
+                className="h-4 w-4 accent-[#0F5132]"
+              />
+              <span>
+                <strong className="block text-[11px]">Test class balancing</strong>
+                <span className="text-[10px] text-[#71717A]">
+                  Mitigates imbalanced targets
+                </span>
+              </span>
+            </label>
+          )}
 
           <div className="flex items-end">
             <button
@@ -262,6 +274,19 @@ export function TuningExplainPanel({
                 </code>
               ))}
             </div>
+
+            {result.results.cluster_sizes && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {Object.entries(result.results.cluster_sizes).map(([lbl, cnt]) => (
+                  <span
+                    key={lbl}
+                    className="rounded-full border border-[#BFD4FF] bg-[#EAF1FF] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1D4ED8]"
+                  >
+                    {lbl}: {cnt.toLocaleString()} rows
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Explainability Feature Importance Chart */}

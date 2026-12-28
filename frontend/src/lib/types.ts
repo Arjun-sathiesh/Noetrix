@@ -303,6 +303,8 @@ export interface TuningResponse {
     baseline_score: number | null;
     tuned_cv_score: number | null;
     tuned_train_score: number | null;
+    davies_bouldin?: number | null;
+    cluster_sizes?: Record<string, number>;
     score_delta: number | null;
     improved: boolean;
     best_params: Record<string, string | number | boolean | null>;
