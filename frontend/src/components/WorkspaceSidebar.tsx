@@ -120,13 +120,13 @@ export function WorkspaceSidebar({ activeRunId }: WorkspaceSidebarProps) {
         <div>
           {!collapsed && (
             <p className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
-              Workspace
+              Overview
             </p>
           )}
           <nav className="space-y-0.5">
             {[
-              { href: "/workspace", label: "Studio Home", icon: Home },
-              { href: "/history", label: "Dataset History", icon: History },
+              { href: "/workspace", label: "Dashboard Home", icon: Home },
+              { href: "/history", label: "My Datasets", icon: History },
             ].map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href;
@@ -148,20 +148,20 @@ export function WorkspaceSidebar({ activeRunId }: WorkspaceSidebarProps) {
           </nav>
         </div>
 
-        {/* 8-Step Analytics Group */}
+        {/* Data Intelligence Group */}
         <div>
           {!collapsed && (
             <p className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
-              8-Step Analytics
+              Data Intelligence
             </p>
           )}
           <nav className="space-y-0.5">
             {[
-              { href: runHref, label: "Profiling & Schema", icon: ScanSearch, color: "text-[#2563EB]" },
-              { href: runHref, label: "Cleaning Gate (HITL 1)", icon: ShieldCheck, color: "text-[#D97706]" },
-              { href: runHref, label: "EDA & Stats Tests", icon: FlaskConical, color: "text-[#0D9488]" },
-              { href: dashHref, label: "Power BI Dashboard", icon: BarChart3, color: "text-[#E11D48]" },
-              { href: runHref, label: "Grounded Reports", icon: FileText, color: "text-[#4338CA]" },
+              { href: runHref, label: "Data Profiling", icon: ScanSearch, color: "text-[#2563EB]" },
+              { href: runHref, label: "Smart Cleaning", icon: ShieldCheck, color: "text-[#D97706]" },
+              { href: runHref, label: "Statistical Analysis", icon: FlaskConical, color: "text-[#0D9488]" },
+              { href: dashHref, label: "Visual Explorer", icon: BarChart3, color: "text-[#E11D48]" },
+              { href: runHref, label: "Executive Reports", icon: FileText, color: "text-[#4338CA]" },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -179,18 +179,18 @@ export function WorkspaceSidebar({ activeRunId }: WorkspaceSidebarProps) {
           </nav>
         </div>
 
-        {/* AutoML & Tuning Group */}
+        {/* Machine Learning Group */}
         <div>
           {!collapsed && (
             <p className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
-              AutoML &amp; Tuning
+              Machine Learning
             </p>
           )}
           <nav className="space-y-0.5">
             {[
-              { href: runHref, label: "AutoML Model Zoo", icon: Bot, color: "text-[#7C3AED]" },
-              { href: runHref, label: "Elbow Clustering", icon: Sparkles, color: "text-[#0D9488]" },
-              { href: runHref, label: "Optuna & Explainability", icon: SlidersHorizontal, color: "text-[#2563EB]" },
+              { href: runHref, label: "AutoML Studio", icon: Bot, color: "text-[#7C3AED]" },
+              { href: runHref, label: "Cluster Discovery", icon: Sparkles, color: "text-[#0D9488]" },
+              { href: runHref, label: "Model Tuning & Insights", icon: SlidersHorizontal, color: "text-[#2563EB]" },
             ].map((item) => {
               const Icon = item.icon;
               return (

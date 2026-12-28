@@ -181,7 +181,7 @@ export default function WorkspaceHubPage() {
                           {run.has_dashboard && (
                             <span className="inline-flex items-center gap-1 rounded-md bg-[#FFF1F2] px-2 py-0.5 font-mono text-[10px] font-medium text-[#E11D48]">
                               <BarChart3 className="h-3 w-3" />
-                              BI Dashboard
+                              Visual Explorer
                             </span>
                           )}
                           {run.has_automl && (
@@ -205,7 +205,7 @@ export default function WorkspaceHubPage() {
                             href={`/runs/${encodeURIComponent(run.run_id)}/dashboard`}
                             className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:underline"
                           >
-                            Open BI Charts
+                            Visual Explorer
                             <ArrowUpRight className="h-3.5 w-3.5" />
                           </Link>
                         ) : (

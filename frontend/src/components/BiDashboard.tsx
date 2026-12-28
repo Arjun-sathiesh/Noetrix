@@ -172,11 +172,11 @@ export function BiDashboard({ runId }: { runId: string }) {
               Back to run workspace
             </Link>
             <div className="mt-1 flex flex-wrap items-center gap-2.5">
-              <h1 className="font-serif text-3xl tracking-tight text-[#18181B]">
-                {meta?.dataset_name || "BI Dashboard"}
+              <h1 className="font-serif text-3xl tracking-tight text-[#0F172A]">
+                {meta?.dataset_name || "Visual Explorer"}
               </h1>
-              <span className="rounded-full bg-[#EAF1FF] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1D4ED8]">
-                Interactive Analytics Studio
+              <span className="rounded-full bg-[#EEF2FF] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#2563EB]">
+                Visual Explorer
               </span>
               {snapshot?.sampled_for_speed && (
                 <span className="rounded-full bg-[#FEF4DD] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#92400E]">
@@ -190,17 +190,17 @@ export function BiDashboard({ runId }: { runId: string }) {
             <button
               type="button"
               onClick={() => setShowBuilder((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-[#1E40AF]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-3.5 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-[#1D4ED8]"
             >
               <Plus className="h-3.5 w-3.5" />
-              Build Visual
+              Create Chart
             </button>
             <a
               href={getCleanCsvExportUrl(runId)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#B7DFCA] bg-[#E6F5EE] px-3.5 py-2 text-xs font-medium text-[#0F5132] transition hover:bg-[#D5EDE0]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#99F6E4] bg-[#F0FDFA] px-3.5 py-2 text-xs font-medium text-[#0D9488] transition hover:bg-[#CCFBF1]"
             >
               <Download className="h-3.5 w-3.5" />
-              Export Clean CSV (Power BI)
+              Export Clean CSV
             </a>
             <button
               type="button"
@@ -352,9 +352,9 @@ export function BiDashboard({ runId }: { runId: string }) {
             <aside className="lg:col-span-3">
               <div className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-2xl border border-[#E4E2DA] bg-white p-4 shadow-[0_4px_18px_rgba(24,24,27,0.03)]">
                 <div className="mb-4 flex items-center justify-between border-b border-[#EFECE4] pb-3">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-[#18181B]">
-                    <Filter className="h-3.5 w-3.5 text-[#0F5132]" />
-                    <span>Slicers</span>
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#0F172A]">
+                    <Filter className="h-3.5 w-3.5 text-[#2563EB]" />
+                    <span>Filters</span>
                     {activeFilterCount > 0 && (
                       <span className="rounded-full bg-[#0F5132] px-2 py-0.5 font-mono text-[10px] text-white">
                         {activeFilterCount}
