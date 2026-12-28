@@ -10,8 +10,8 @@
   },
   "dependencies": {
     "@types/plotly.js-dist-min": "^2.3.4",
-    "framer-motion": "^15.0.3",
     "lucide-react": "^1.96.0",
+    "motion": "^15.0.3",
     "next": "16.5.3",
     "plotly.js-dist-min": "^4.4.0",
     "react": "19.3.1",

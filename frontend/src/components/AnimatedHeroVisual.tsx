@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { CheckCircle2, ShieldAlert, Sparkles, TrendingUp } from "lucide-react";
 
 const BAR_DATA = [

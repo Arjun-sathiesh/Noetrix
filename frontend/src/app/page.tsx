@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import Link from "next/link";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform } from "motion/react";
 import {
   ArrowRight,
   Bot,
@@ -18,6 +18,7 @@ import { Navbar } from "@/components/Navbar";
 import { OrbitGallery } from "@/components/OrbitGallery";
 import { PipelineShowcase } from "@/components/PipelineShowcase";
 import { ScrollProgressBar } from "@/components/ScrollProgressBar";
+import { SpotlightCard } from "@/components/SpotlightCard";
 
 const HOW_IT_WORKS = [
   {
@@ -200,19 +201,12 @@ export default function HomePage() {
             {HOW_IT_WORKS.map((pillar, idx) => {
               const Icon = pillar.icon;
               return (
-                <motion.article
+                <SpotlightCard
                   key={pillar.num}
-                  initial={{ opacity: 0, y: 22 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.25 }}
-                  whileHover={{ y: -5 }}
-                  transition={{
-                    duration: 0.45,
-                    delay: idx * 0.08,
-                    ease: [0.22, 1, 0.36, 1],
-                  }}
+                  delay={idx * 0.08}
+                  spotlightColor={`${pillar.accent}22`}
                   style={{ borderColor: pillar.border }}
-                  className="relative overflow-hidden rounded-2xl border bg-white p-7 shadow-[0_8px_28px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.09)]"
+                  className="rounded-2xl border bg-white p-7 shadow-[0_8px_28px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_18px_40px_rgba(15,23,42,0.09)]"
                 >
                   <div
                     style={{ backgroundColor: pillar.accent }}
@@ -239,7 +233,7 @@ export default function HomePage() {
                   <p className="mt-2.5 text-sm leading-relaxed text-[#475569]">
                     {pillar.desc}
                   </p>
-                </motion.article>
+                </SpotlightCard>
               );
             })}
           </div>

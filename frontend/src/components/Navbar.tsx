@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { ArrowRight, History, LayoutDashboard, LogOut, RefreshCw } from "lucide-react";
 import { getHealth } from "@/lib/api";
 import type { HealthStatus } from "@/lib/types";

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import {
   ArrowUpRight,
   BarChart3,
@@ -19,6 +19,7 @@ import {
 import { useAuth } from "@/components/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { ScrollProgressBar } from "@/components/ScrollProgressBar";
+import { SpotlightCard } from "@/components/SpotlightCard";
 import { UploadDropzone } from "@/components/UploadDropzone";
 import { WorkspaceSidebar } from "@/components/WorkspaceSidebar";
 import { listRuns } from "@/lib/api";
@@ -148,13 +149,11 @@ export default function WorkspaceHubPage() {
                     fg: "#475569",
                   };
                   return (
-                    <motion.article
+                    <SpotlightCard
                       key={run.run_id}
-                      initial={{ opacity: 0, y: 14 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: idx * 0.05, duration: 0.35 }}
-                      whileHover={{ y: -3 }}
-                      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_6px_22px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_14px_34px_rgba(37,99,235,0.1)]"
+                      delay={idx * 0.05}
+                      spotlightColor="rgba(37, 99, 235, 0.12)"
+                      className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_6px_22px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_14px_34px_rgba(37,99,235,0.1)]"
                     >
                       <div className="absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#2563EB] via-[#0D9488] to-[#E11D48]" />
                       <div>
@@ -220,7 +219,7 @@ export default function WorkspaceHubPage() {
                           Resume
                         </Link>
                       </div>
-                    </motion.article>
+                    </SpotlightCard>
                   );
                 })}
               </div>

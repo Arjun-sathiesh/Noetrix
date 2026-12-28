@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import { Check, FileSpreadsheet, ScanSearch, Sparkles } from "lucide-react";
 
 export function AnimatedUploadVisual() {
