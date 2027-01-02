@@ -30,6 +30,8 @@ class ArtifactStore:
 
     def run_dir(self, run_id: str) -> Path:
         safe_id = "".join(c for c in run_id if c.isalnum() or c in ("-", "_"))
+        if safe_id != run_id:
+            raise ValueError("Invalid run identifier")
         if not safe_id:
             raise ValueError(f"Invalid run_id: {run_id!r}")
         path = (self.base_dir / safe_id).resolve()
@@ -39,10 +41,17 @@ class ArtifactStore:
         return path
 
     def path_for(self, run_id: str, filename: str) -> Path:
-        return self.run_dir(run_id) / filename
+        directory = self.run_dir(run_id)
+        path = (directory / filename).resolve()
+        if path.parent != directory:
+            raise ValueError("Invalid artifact filename")
+        return path
 
     def save_bytes(self, run_id: str, filename: str, content: bytes) -> str:
         path = self.path_for(run_id, filename)
+        used = sum(p.stat().st_size for p in self.base_dir.rglob("*") if p.is_file())
+        if used + len(content) > get_settings().max_storage_mb * 1024**2:
+            raise ValueError("Storage quota reached")
         path.write_bytes(content)
         return str(path)
 
@@ -56,7 +65,7 @@ class ArtifactStore:
 
     def save_json(self, run_id: str, filename: str, payload: Any) -> str:
         path = self.path_for(run_id, filename)
-        path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+        return self.save_bytes(run_id, filename, json.dumps(payload, indent=2, default=str).encode("utf-8"))
         return str(path)
 
     def load_json(self, path: str | Path) -> Any:

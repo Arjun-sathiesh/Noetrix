@@ -10,6 +10,7 @@ from typing import Any
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.core.llm import get_llm
+from app.agents.guardrails import fallback_reason, invoke, grounded
 from app.core.state import TuningInsight
 from app.tools.tuning import run_optuna_tuning_and_explain
 
@@ -62,6 +63,7 @@ def run_tuning_agent(
     n_trials: int = 12,
     allow_class_weight: bool = True,
     baseline_score: float | None = None,
+    *, computed_only: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     start = time.perf_counter()
     results = run_optuna_tuning_and_explain(
@@ -78,10 +80,9 @@ def run_tuning_agent(
     used_llm = False
     llm_error: str | None = None
 
-    llm = get_llm(temperature=0.0)
+    llm = None if computed_only else get_llm(temperature=0.0)
     if llm is not None:
         try:
-            structured = llm.with_structured_output(TuningInsight)
             compact = {
                 "model_name": results["model_name"],
                 "primary_metric": results["primary_metric"],
@@ -94,7 +95,7 @@ def run_tuning_agent(
                 "top_features": results["feature_importance"][:8],
                 "refit_total_rows": results["refit_total_rows"],
             }
-            resp = structured.invoke(
+            resp = invoke(llm, TuningInsight,
                 [
                     SystemMessage(
                         content=(
@@ -106,10 +107,10 @@ def run_tuning_agent(
                     HumanMessage(content=json.dumps(compact)),
                 ]
             )
-            insight = resp.model_dump()
+            insight = grounded(resp, compact)
             used_llm = True
         except Exception as exc:
-            llm_error = str(exc)
+            llm_error = fallback_reason(exc)
 
     duration_ms = round((time.perf_counter() - start) * 1000, 1)
     trace_entry: dict[str, Any] = {

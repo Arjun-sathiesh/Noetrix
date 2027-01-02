@@ -1,0 +1,206 @@
+.studio-intro {
+  display: grid;
+  grid-template-columns: 54% 46%;
+  align-items: center;
+  min-height: 340px;
+  padding: 32px 0;
+  border-bottom: 1px solid var(--color-desk-line);
+  margin-bottom: 32px;
+}
+.studio-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-desk-action);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font:
+    500 11px var(--font-jetbrains-mono),
+    monospace;
+}
+.studio-label span {
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  background: currentColor;
+}
+.studio-home h1 {
+  font-size: clamp(46px, 5vw, 80px);
+  line-height: 1.07;
+  font-weight: 550;
+  letter-spacing: -0.065em;
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+}
+.studio-home h1 > span {
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.studio-home h1 > span:last-child {
+  color: var(--color-desk-amber);
+}
+.studio-intro p,
+.studio-list p {
+  color: var(--color-desk-body);
+  line-height: 1.6;
+}
+.studio-resume {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-desk-strong);
+  cursor: pointer;
+  transition:
+    background 0.25s,
+    color 0.25s,
+    transform 0.25s;
+}
+.studio-resume:hover {
+  background: var(--color-desk-action);
+  color: var(--color-desk-on-action);
+  transform: scale(1.08);
+}
+.studio-home h2 {
+  font-weight: 550;
+  font-size: 22px;
+  letter-spacing: -0.04em;
+  margin-bottom: 18px;
+}
+.studio-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--color-desk-action);
+  font-size: 13px;
+}
+.studio-link:hover {
+  text-decoration: underline;
+}
+.studio-home h2 + .studio-link {
+  margin-bottom: 18px;
+}
+.studio-upload,
+.studio-list {
+  border: 1px solid var(--color-desk-line);
+  border-radius: 22px;
+  background: var(--color-desk-panel);
+  overflow: hidden;
+}
+.studio-upload {
+  padding: 20px;
+}
+.studio-upload [role="button"]:hover {
+  outline: 1px solid var(--color-desk-accent);
+}
+.studio-upload [role="button"] > div:first-child {
+  transition: transform 0.4s;
+}
+.studio-upload [role="button"]:hover > div:first-child {
+  transform: translateY(-5px) rotate(-7deg);
+}
+.studio-launch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  cursor: pointer;
+  padding: 14px;
+  border-radius: 100px;
+  background: var(--color-desk-action);
+  color: var(--color-desk-on-action);
+  font-size: 14px;
+  font-weight: 600;
+}
+.studio-launch:disabled {
+  background: var(--color-desk-strong);
+  color: var(--color-desk-muted);
+  cursor: not-allowed;
+}
+.studio-list article {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 23px 20px;
+  transition: background 0.3s;
+}
+.studio-list article + article {
+  border-top: 1px solid var(--color-desk-line);
+}
+.studio-list article:hover {
+  background: var(--color-desk-raised);
+}
+.studio-list article > svg {
+  color: var(--color-desk-accent);
+  flex-shrink: 0;
+}
+.studio-list h3 {
+  font-weight: 550;
+}
+.studio-list article p {
+  font-size: 13px;
+  margin-top: 5px;
+}
+@media (max-width: 680px) {
+  .studio-intro {
+    grid-template-columns: 1fr;
+    padding: 28px 0 16px;
+    margin-bottom: 22px;
+  }
+
+  .studio-home h1 {
+    font-size: clamp(38px, 10vw, 54px);
+    margin: 14px 0;
+  }
+  .studio-intro p {
+    font-size: 14px;
+  }
+  .studio-list article {
+    padding: 18px 14px;
+    gap: 10px;
+  }
+  .studio-upload {
+    padding: 13px;
+  }
+}
+
+.run-summary {
+  padding: 26px;
+  border-radius: 20px;
+  border: 1px solid var(--color-desk-line);
+  background: var(--color-desk-panel);
+}
+.run-summary p {
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+}
+.run-summary > div > div {
+  overflow: hidden;
+  height: 6px;
+  border-radius: 10px;
+  background: var(--color-desk-line);
+  margin: 6px 0 14px;
+}
+.run-summary span {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  background: var(--color-desk-action);
+}
+.run-summary > div:nth-child(3) span {
+  background: var(--color-desk-amber);
+}
+.run-summary > div:nth-child(4) span {
+  background: var(--color-desk-green);
+}
+.studio-home h1 {
+  font-family: var(--font-instrument-serif), serif;
+  letter-spacing: -0.03em;
+}
+@media (max-width: 680px) {
+  .run-summary {
+    margin-top: 24px;
+  }
+}

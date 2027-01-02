@@ -131,27 +131,7 @@ def get_regression_models() -> list[ModelSpec]:
     except ImportError:
         pass
 
-    try:
-        from lightgbm import LGBMRegressor
-
-        specs.append(
-            ModelSpec(
-                key="lightgbm_reg",
-                name="LightGBM",
-                family="Boosting",
-                library="lightgbm",
-                builder=lambda p: LGBMRegressor(**p),
-                default_params={
-                    "n_estimators": 120,
-                    "num_leaves": 31,
-                    "random_state": 42,
-                    "n_jobs": 1,
-                    "verbose": -1,
-                },
-            )
-        )
-    except ImportError:
-        pass
+    # LightGBM is disabled pending a fix for CVE-2026-92786.
 
     try:
         from catboost import CatBoostRegressor

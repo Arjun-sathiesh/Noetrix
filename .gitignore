@@ -13,7 +13,9 @@ frontend/out/
 
 # Environment & Secrets
 .env
-.env.local
+.env.*
+!.env.example
+!.env.*.example
 
 # Generated run artifacts & local DBs
 artifacts/
@@ -25,3 +27,7 @@ artifacts/
 Thumbs.db
 .vscode/
 .idea/
+
+# Deployment credentials and certificates
+deploy/production.env
+*.pem

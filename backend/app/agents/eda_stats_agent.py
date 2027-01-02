@@ -8,8 +8,10 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from app.agents.planner import has_revision
 from app.core.artifacts import ArtifactStore
 from app.core.llm import get_llm
+from app.agents.guardrails import fallback_reason, invoke, grounded
 from app.core.state import RunState, StatisticalSummaryInsight
 from app.tools.eda import compute_eda
 from app.tools.stats_tests import run_statistical_tests
@@ -69,8 +71,16 @@ def eda_and_stats_node(state: RunState) -> dict[str, Any]:
     data_path = state.get("clean_data_path") or state["raw_data_path"]
 
     df = store.load_parquet(data_path)
+    # The statistics tools cap the number of columns examined per family.
+    priority = state.get("execution_plan", {}).get("strategy", {}).get("priority_columns", [])
+    if priority:
+        df = df[priority + [c for c in df if c not in priority]]
     eda = compute_eda(df)
-    stats_tests = run_statistical_tests(df)
+    tests_enabled = state.get("execution_plan", {}).get("tests", True)
+    stats_tests = run_statistical_tests(
+        df if tests_enabled else df.iloc[:0, :0],
+        strict=state.get("execution_mode") == "strict" or has_revision(state, "eda_and_stats"),
+    )
 
     eda_path = store.save_json(run_id, "eda.json", eda)
     stats_path = store.save_json(run_id, "stats_tests.json", stats_tests)
@@ -79,11 +89,11 @@ def eda_and_stats_node(state: RunState) -> dict[str, Any]:
     used_llm = False
     llm_error: str | None = None
 
-    llm = get_llm(temperature=0.0)
+    llm = None if state.get("execution_mode") == "computed_only" or has_revision(state, "eda_and_stats") else get_llm(temperature=0.0)
     if llm is not None:
         try:
-            structured = llm.with_structured_output(StatisticalSummaryInsight)
             compact = {
+                "analysis_focus": state.get("execution_plan", {}).get("strategy", {}).get("focus"),
                 "row_count": eda["row_count"],
                 "numeric_columns": eda["numeric_columns"],
                 "categorical_columns": eda["categorical_columns"],
@@ -96,7 +106,7 @@ def eda_and_stats_node(state: RunState) -> dict[str, Any]:
                     n["column"] for n in stats_tests["normality_tests"] if not n["is_normal"]
                 ],
             }
-            resp = structured.invoke(
+            resp = invoke(llm, StatisticalSummaryInsight,
                 [
                     SystemMessage(
                         content=(
@@ -107,10 +117,10 @@ def eda_and_stats_node(state: RunState) -> dict[str, Any]:
                     HumanMessage(content=json.dumps(compact)),
                 ]
             )
-            insight = resp.model_dump()
+            insight = grounded(resp, compact)
             used_llm = True
         except Exception as exc:
-            llm_error = str(exc)
+            llm_error = fallback_reason(exc)
 
     duration_ms = round((time.perf_counter() - start) * 1000, 1)
     paths = dict(state.get("artifact_paths", {}))

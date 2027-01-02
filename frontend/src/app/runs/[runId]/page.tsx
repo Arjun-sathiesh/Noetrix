@@ -18,18 +18,18 @@ export default function RunPage({
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FAF9F7] px-6 py-24">
+        <div className="min-h-screen studio-shell bg-desk-canvas px-6 py-24">
           <div className="mx-auto max-w-6xl space-y-6">
-            <div className="skeleton-shimmer h-28 rounded-2xl border border-[#E4E2DA]" />
+            <div className="skeleton-shimmer h-28 rounded-2xl border border-desk-line" />
             <div className="grid gap-4 sm:grid-cols-4">
               {[1, 2, 3, 4].map((i) => (
                 <div
                   key={i}
-                  className="skeleton-shimmer h-24 rounded-xl border border-[#E4E2DA]"
+                  className="skeleton-shimmer h-24 rounded-xl border border-desk-line"
                 />
               ))}
             </div>
-            <div className="skeleton-shimmer h-72 rounded-2xl border border-[#E4E2DA]" />
+            <div className="skeleton-shimmer h-72 rounded-2xl border border-desk-line" />
           </div>
         </div>
       }

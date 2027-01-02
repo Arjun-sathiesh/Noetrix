@@ -8,8 +8,10 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from app.agents.planner import has_revision
 from app.core.artifacts import ArtifactStore
 from app.core.llm import get_llm
+from app.agents.guardrails import fallback_reason, invoke
 from app.core.state import FinalInsightsReport, RunState
 from app.tools.reporting import (
     render_html_report,
@@ -115,11 +117,11 @@ def insight_and_report_node(state: RunState) -> dict[str, Any]:
     used_llm = False
     llm_error: str | None = None
 
-    llm = get_llm(temperature=0.1)
+    llm = None if state.get("execution_mode") == "computed_only" or has_revision(state, "insight_and_report") else get_llm(temperature=0.1)
     if llm is not None:
         try:
-            structured = llm.with_structured_output(FinalInsightsReport)
             compact = {
+                "analysis_focus": state.get("execution_plan", {}).get("strategy", {}).get("focus"),
                 "dataset_name": dataset_name,
                 "row_count": eda["row_count"],
                 "column_count": eda["column_count"],
@@ -141,7 +143,7 @@ def insight_and_report_node(state: RunState) -> dict[str, Any]:
                     n["column"] for n in stats_tests["normality_tests"] if not n["is_normal"]
                 ],
             }
-            resp = structured.invoke(
+            resp = invoke(llm, FinalInsightsReport,
                 [
                     SystemMessage(
                         content=(
@@ -156,7 +158,7 @@ def insight_and_report_node(state: RunState) -> dict[str, Any]:
             insights = resp.model_dump()
             used_llm = True
         except Exception as exc:
-            llm_error = str(exc)
+            llm_error = fallback_reason(exc)
 
     grounding = verify_numbers_against_artifacts(insights, eda, stats_tests, profile)
 

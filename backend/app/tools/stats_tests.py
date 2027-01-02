@@ -70,7 +70,7 @@ def _effect_label_eta(eta2: float | None) -> str:
     return "negligible"
 
 
-def run_statistical_tests(df: pd.DataFrame, alpha: float = 0.05) -> dict[str, Any]:
+def run_statistical_tests(df: pd.DataFrame, alpha: float = 0.05, *, strict: bool = False) -> dict[str, Any]:
     """
     Run automated hypothesis tests matched to column types:
       - Normality (Shapiro-Wilk / D'Agostino-Pearson)
@@ -107,7 +107,7 @@ def run_statistical_tests(df: pd.DataFrame, alpha: float = 0.05) -> dict[str, An
                 continue
             p_val = _safe_float(p, 5)
             stat_val = _safe_float(stat, 4)
-            if p_val is None:
+            if p_val is None or (strict and stat_val is None):
                 continue
             is_normal = p_val >= alpha
             normality_tests.append(
@@ -165,7 +165,7 @@ def run_statistical_tests(df: pd.DataFrame, alpha: float = 0.05) -> dict[str, An
             try:
                 stat, p = stats.ttest_ind(a, b, equal_var=False)
                 p_val = _safe_float(p, 5)
-                if p_val is None:
+                if p_val is None or (strict and not np.isfinite(stat)):
                     continue
                 d = _cohens_d(a, b)
                 ttest_results.append(
@@ -212,7 +212,7 @@ def run_statistical_tests(df: pd.DataFrame, alpha: float = 0.05) -> dict[str, An
             try:
                 stat, p = stats.f_oneway(*grouped)
                 p_val = _safe_float(p, 5)
-                if p_val is None:
+                if p_val is None or (strict and not np.isfinite(stat)):
                     continue
                 all_y = np.concatenate(grouped)
                 grand_mean = np.mean(all_y)
@@ -256,9 +256,11 @@ def run_statistical_tests(df: pd.DataFrame, alpha: float = 0.05) -> dict[str, An
             if ct.shape[0] < 2 or ct.shape[1] < 2:
                 continue
             try:
-                chi2, p, dof, _ = stats.chi2_contingency(ct)
+                chi2, p, dof, expected = stats.chi2_contingency(ct)
+                if strict and expected.min() < 5:
+                    continue
                 p_val = _safe_float(p, 5)
-                if p_val is None:
+                if p_val is None or (strict and not np.isfinite(chi2)):
                     continue
                 n = int(ct.to_numpy().sum())
                 min_dim = min(ct.shape[0] - 1, ct.shape[1] - 1)
@@ -273,6 +275,7 @@ def run_statistical_tests(df: pd.DataFrame, alpha: float = 0.05) -> dict[str, An
                         "col_a": c1,
                         "col_b": c2,
                         "dof": int(dof),
+                        "min_expected": float(expected.min()),
                         "statistic": _safe_float(chi2, 4),
                         "p_value": p_val,
                         "significant": bool(p_val < alpha),

@@ -1,0 +1,257 @@
+.studio-shell {
+  background: var(--color-desk-canvas);
+  color: var(--color-desk-ink);
+}
+.studio-shell > aside,
+.studio-shell header {
+  background: var(--color-desk-rail);
+  border-color: var(--color-desk-line);
+  color: var(--color-desk-ink);
+}
+.studio-shell > aside :is(div, button, a),
+.studio-shell header :is(div, span, button, a) {
+  border-color: var(--color-desk-line);
+}
+.studio-shell > aside :is(div, button, a, p, span):not(.animate-pulse-soft),
+.studio-shell header :is(span, button, a, nav) {
+  color: var(--color-desk-body);
+}
+.studio-shell > aside :is(div, a):not(nav a)[class*="bg-"],
+.studio-shell header :is(span, button, a)[class*="bg-"] {
+  background: var(--color-desk-panel);
+}
+.studio-shell > aside a[href="/workspace#upload"]:not(nav a) {
+  background: var(--color-desk-action);
+  color: var(--color-desk-on-action);
+}
+.studio-shell > aside a:not(nav a)[href^="/runs/"]:hover,
+.studio-shell header a:hover {
+  background: var(--color-desk-tint);
+  color: var(--color-desk-ink);
+}
+.studio-shell > aside nav a svg {
+  color: var(--color-desk-accent);
+}
+.studio-shell > aside .animate-pulse-soft {
+  background: var(--color-desk-green);
+}
+.studio-shell :focus-visible {
+  outline: 2px solid var(--color-desk-action);
+  outline-offset: 3px;
+}
+.studio-shell .skeleton-shimmer {
+  background: var(--color-desk-raised);
+}
+.studio-data {
+  color-scheme: dark;
+}
+.studio-data main {
+  min-width: 0;
+}
+.studio-data h1 {
+  letter-spacing: -0.055em;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.studio-data h1 span {
+  color: var(--color-desk-accent);
+}
+.studio-data button:enabled {
+  cursor: pointer;
+}
+.studio-data :is(input, select, textarea) {
+  accent-color: var(--color-desk-accent);
+}
+.studio-data option {
+  color: var(--color-desk-ink);
+  background: var(--color-desk-panel);
+}
+.studio-data :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-desk-accent);
+  outline-offset: 2px;
+}
+.studio-data table {
+  font-variant-numeric: tabular-nums;
+}
+.studio-data tbody tr:hover {
+  background: rgb(255 153 111 / 8%);
+}
+.library-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 0;
+  border-top: 1px solid var(--color-desk-line);
+}
+.studio-choice {
+  position: relative;
+  padding: 9px 15px;
+  border-radius: 99px;
+  background: var(--color-desk-raised);
+  color: var(--color-desk-body);
+  font-size: 13px;
+  font-weight: 550;
+}
+.studio-choice:hover {
+  background: var(--color-desk-tint-hover);
+}
+.studio-choice[aria-pressed="true"] {
+  color: var(--color-desk-on-action);
+}
+.choice-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 99px;
+  background: var(--color-desk-action);
+}
+.studio-shell .section-links a {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  transition:
+    background-color 0.18s,
+    color 0.18s;
+}
+.studio-shell .section-links a:not([aria-current]):hover {
+  background: var(--color-desk-raised);
+}
+.studio-shell .section-links a[aria-current] :is(svg, span) {
+  color: var(--color-desk-action);
+}
+.studio-shell .section-links a[aria-current] {
+  font-weight: 650;
+}
+.studio-shell .section-highlight {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-desk-tint);
+  border-radius: 10px;
+  box-shadow: inset 3px 0 var(--color-desk-action);
+  pointer-events: none;
+}
+@media (max-width: 1023px) {
+  .studio-shell main {
+    padding-bottom: 6rem;
+  }
+}
+.studio-data .metric-row > div {
+  position: relative;
+  min-width: 0;
+  background: var(--color-desk-panel);
+  border: 1px solid var(--color-desk-line);
+  border-radius: 18px;
+  padding: 18px;
+  transition: background 0.2s;
+}
+.studio-data .metric-row > div:hover {
+  background: var(--color-desk-raised);
+}
+.metric-row > div::before {
+  content: "";
+  display: block;
+  width: 28px;
+  height: 3px;
+  border-radius: 4px;
+  background: var(--color-desk-accent);
+  margin-bottom: 16px;
+}
+.metric-row > div:nth-child(2)::before {
+  background: var(--color-desk-blue);
+}
+.metric-row > div:nth-child(3)::before {
+  background: var(--color-desk-amber);
+}
+.metric-row > div:nth-child(4)::before {
+  background: var(--color-desk-green);
+}
+.metric-row .text-3xl {
+  font-size: clamp(20px, 2.2vw, 34px);
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.studio-data article {
+  transition: border-color 0.25s;
+}
+.studio-data article:hover {
+  border-color: var(--color-desk-action);
+}
+.studio-data .modebar-btn path {
+  fill: var(--color-desk-body);
+}
+@media (max-width: 640px) {
+  .studio-data .metric-row > div {
+    padding: 12px;
+  }
+  .studio-choice {
+    padding: 8px 11px;
+  }
+}
+
+.studio-shell {
+  --progress-color: var(--color-desk-action);
+  color-scheme: dark;
+  scrollbar-color: var(--color-desk-strong) transparent;
+}
+.studio-shell ::selection {
+  background: var(--color-desk-action);
+  color: var(--color-desk-on-action);
+}
+.studio-shell :is(aside, header) svg[viewBox="0 0 34 34"] path,
+.nx-loader.studio-loader svg path {
+  stroke: var(--color-desk-action);
+}
+.nx-loader.studio-loader {
+  background: var(--color-desk-canvas);
+}
+.nx-loader.studio-loader i {
+  background: var(--color-desk-amber);
+}
+.studio-shell > aside a[href="/workspace#upload"]:hover,
+.studio-shell > aside a[href="/workspace#upload"]:hover span,
+.studio-home .studio-launch:enabled:hover {
+  background: var(--color-desk-hover);
+}
+
+.studio-data h1 {
+  font-family: var(--font-instrument-serif), serif;
+  font-size: clamp(34px, 3.6vw, 60px);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+}
+.studio-shell :is(button, a):active {
+  translate: 0 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes grow-value {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+  .metric-row > div::before {
+    animation: grow-value 0.55s ease-out both;
+    transform-origin: left;
+    width: 45px;
+  }
+  .metric-row > div:nth-child(2)::before {
+    animation-delay: 0.08s;
+  }
+  .metric-row > div:nth-child(3)::before {
+    animation-delay: 0.16s;
+  }
+  .metric-row > div:nth-child(4)::before {
+    animation-delay: 0.24s;
+  }
+}

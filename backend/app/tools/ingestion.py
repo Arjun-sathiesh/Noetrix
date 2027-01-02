@@ -1,4 +1,6 @@
 import csv
+import zipfile
+from app.core.config import get_settings
 from pathlib import Path
 from typing import Any
 import pandas as pd
@@ -54,6 +56,8 @@ def _read_delimited(path: Path, force_delimiter: str | None = None) -> tuple[pd.
             if not raw_header:
                 raise ValueError("Delimited file has no header row.")
             deduped_header, renamed_count = _deduplicate_columns(raw_header)
+            if len(deduped_header) > get_settings().max_columns:
+                raise ValueError("Too many columns.")
             df = pd.read_csv(
                 path,
                 encoding=enc,
@@ -62,6 +66,7 @@ def _read_delimited(path: Path, force_delimiter: str | None = None) -> tuple[pd.
                 names=deduped_header,
                 keep_default_na=True,
                 low_memory=False,
+                nrows=get_settings().max_rows + 1,
             )
             return df, {
                 "encoding": enc,
@@ -90,6 +95,14 @@ def load_dataset_with_meta(file_path: str | Path) -> tuple[pd.DataFrame, dict[st
             f"Unsupported file format {ext!r}. Supported: {sorted(SUPPORTED_EXTENSIONS)}"
         )
 
+    cfg = get_settings()
+    if path.stat().st_size > cfg.max_upload_mb * 1024**2:
+        raise ValueError("Upload exceeds size limit")
+    if ext == ".xlsx":
+        with zipfile.ZipFile(path) as archive:
+            if (len(archive.infolist()) > 5000
+                    or sum(info.file_size for info in archive.infolist()) > cfg.max_expanded_mb * 1024**2):
+                raise ValueError("Workbook exceeds expansion limit")
     meta: dict[str, Any] = {"format": ext.lstrip(".")}
 
     if ext == ".csv":
@@ -121,6 +134,9 @@ def load_dataset_with_meta(file_path: str | Path) -> tuple[pd.DataFrame, dict[st
             df = pd.read_json(path, lines=True)
             meta["format"] = "jsonl"
 
+    if (len(df) > cfg.max_rows or len(df.columns) > cfg.max_columns
+            or df.size > cfg.max_cells):
+        raise ValueError("Dataset exceeds processing dimensions")
     if df.empty or len(df.columns) == 0:
         raise ValueError("Uploaded dataset is empty or has no columns.")
 

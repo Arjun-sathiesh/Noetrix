@@ -1,118 +1,58 @@
+
+import re
 from pathlib import Path
-
-import pandas as pd
-from fastapi.testclient import TestClient
-
+from fastapi.testclient import TestClient as Anonymous
+from tests.helpers import TestClient
 from app.api.main import app
 from app.core.config import get_settings
-from app.core.db import get_run_record, init_db
+from app.core.db import get_conn, get_run_record
 
 
-def test_signup_login_me_logout_and_errors(tmp_path: Path, monkeypatch):
-    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "auth_test.db"))
-    monkeypatch.setenv("ARTIFACTS_DIR", str(tmp_path / "artifacts"))
-    get_settings.cache_clear()
-    init_db()
-
-    client = TestClient(app)
-
-    # Signup succeeds
-    r1 = client.post(
-        "/auth/signup",
-        json={"email": "alice@example.com", "name": "Alice", "password": "secretpassword"},
-    )
-    assert r1.status_code == 200
-    token = r1.json()["token"]
-    assert r1.json()["user"]["email"] == "alice@example.com"
-    assert r1.json()["user"]["auth_provider"] == "password"
-
-    # Duplicate email rejected
-    r_dup = client.post(
-        "/auth/signup",
-        json={"email": "alice@example.com", "name": "Alice2", "password": "secretpassword"},
-    )
-    assert r_dup.status_code == 400
-
-    # Wrong password rejected
-    r_bad = client.post(
-        "/auth/login",
-        json={"email": "alice@example.com", "password": "wrongpassword"},
-    )
-    assert r_bad.status_code == 401
-
-    # Valid login + /auth/me
-    r_login = client.post(
-        "/auth/login",
-        json={"email": "alice@example.com", "password": "secretpassword"},
-    )
-    assert r_login.status_code == 200
-    login_token = r_login.json()["token"]
-
-    me = client.get("/auth/me", headers={"Authorization": f"Bearer {login_token}"})
-    assert me.status_code == 200
-    assert me.json()["user"]["name"] == "Alice"
-
-    # Logout revokes token
-    client.post("/auth/logout", headers={"Authorization": f"Bearer {token}"})
-    me_after = client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
-    assert me_after.status_code == 401
-
-
-def test_sqlite_run_history_scoping_and_delete(tmp_path: Path, monkeypatch):
-    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "hist_test.db"))
+def test_signup_verify_login_cookie_logout(tmp_path, monkeypatch):
     monkeypatch.setenv("ARTIFACTS_DIR", str(tmp_path / "artifacts"))
     monkeypatch.setenv("GEMINI_API_KEY", "")
     get_settings.cache_clear()
-    init_db()
+    client = Anonymous(app, headers={"X-Noetrix-Request": "1"})
+    data = {"email":"alice@example.test", "name":"Alice", "password":"secret-password-123"}
+    signup = client.post("/auth/signup", json=data)
+    assert signup.status_code == 200 and "token" not in signup.json()
+    assert client.get("/auth/me").status_code == 401
+    assert client.post("/auth/login", json=data).status_code == 401
+    assert client.post("/auth/signup", json=data).json() == signup.json()
+    mail = next((get_settings().resolved_database_path.parent / "local-mail").glob("*.eml")).read_text()
+    # EmailMessage can wrap long links. Decode the content before extracting the token.
+    from email import message_from_string
+    from email.policy import default
+    body = message_from_string(mail, policy=default).get_content()
+    token = re.search(r"verify=([A-Za-z0-9_-]+)", body)[1]
+    assert client.post("/auth/verify", json={"token":token}).status_code == 200
+    assert client.post("/auth/verify", json={"token":token}).status_code == 400
+    login = client.post("/auth/login", json=data)
+    assert login.status_code == 200 and "token" not in login.json()
+    assert "HttpOnly" in login.headers["set-cookie"] and "SameSite=lax" in login.headers["set-cookie"]
+    token = client.cookies.get("noetrix_session")
+    with get_conn() as conn:
+        stored = conn.execute("SELECT token FROM sessions").fetchone()["token"]
+    assert stored != token and stored.startswith("sha256:")
+    assert client.get("/auth/me").json()["user"]["email"] == data["email"]
+    assert client.post("/auth/logout").status_code == 200
+    assert client.get("/auth/me", headers={"Authorization":"Bearer " + token}).status_code == 401
 
-    client = TestClient(app)
 
-    alice = client.post(
-        "/auth/signup",
-        json={"email": "a@example.com", "name": "Alice", "password": "password1"},
-    ).json()
-    bob = client.post(
-        "/auth/signup",
-        json={"email": "b@example.com", "name": "Bob", "password": "password2"},
-    ).json()
-
-    df = pd.DataFrame({"x": [1, 2, 3, 4], "y": ["a", "b", "a", "b"]})
-    csv_bytes = df.to_csv(index=False).encode("utf-8")
-
-    # Alice uploads a dataset
-    up = client.post(
-        "/runs",
-        headers={"Authorization": f"Bearer {alice['token']}"},
-        files={"file": ("alice_data.csv", csv_bytes, "text/csv")},
-    )
-    assert up.status_code == 200
-    run_id = up.json()["run_id"]
-
-    # Saved cleanly in SQLite with Alice's user_id
-    rec = get_run_record(run_id)
-    assert rec is not None
-    assert rec["user_id"] == alice["user"]["id"]
-
-    # Alice sees her run; Bob does NOT
-    alice_hist = client.get("/runs", headers={"Authorization": f"Bearer {alice['token']}"})
-    assert alice_hist.status_code == 200
-    assert any(r["run_id"] == run_id for r in alice_hist.json()["runs"])
-
-    bob_hist = client.get("/runs", headers={"Authorization": f"Bearer {bob['token']}"})
-    assert bob_hist.status_code == 200
-    assert all(r["run_id"] != run_id for r in bob_hist.json()["runs"])
-
-    # Bob cannot delete Alice's run
-    bob_del = client.delete(
-        f"/runs/{run_id}",
-        headers={"Authorization": f"Bearer {bob['token']}"},
-    )
-    assert bob_del.status_code == 404
-
-    # Alice can delete her own run
-    alice_del = client.delete(
-        f"/runs/{run_id}",
-        headers={"Authorization": f"Bearer {alice['token']}"},
-    )
-    assert alice_del.status_code == 200
+def test_sqlite_run_history_scoping_and_delete(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARTIFACTS_DIR", str(tmp_path / "artifacts"))
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    get_settings.cache_clear()
+    alice, bob = TestClient(app), TestClient(app)
+    uploaded = alice.post("/runs", files={"file":("a.csv", b"x,y\n1,a\n2,b\n3,a\n", "text/csv")})
+    assert uploaded.status_code == 200, uploaded.text
+    run_id = uploaded.json()["run_id"]
+    assert get_run_record(run_id)["user_id"] == alice.user["id"]
+    assert any(r["run_id"] == run_id for r in alice.get("/runs").json()["runs"])
+    assert not bob.get("/runs").json()["runs"]
+    assert bob.get("/runs/" + run_id).status_code == 404
+    assert bob.delete("/runs/" + run_id).status_code == 404
+    assert alice.delete("/runs/" + run_id).status_code == 200
     assert get_run_record(run_id) is None
+    assert alice.get("/runs/" + run_id).status_code == 404
+    assert not (get_settings().resolved_artifacts_dir / run_id).exists()

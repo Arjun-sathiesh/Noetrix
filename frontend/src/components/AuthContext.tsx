@@ -11,18 +11,18 @@ import {
 import {
   authGoogle,
   authLogin,
+  authLoginCode,
   authLogout,
   authMe,
   authSignup,
-  getStoredToken,
-  setStoredToken,
 } from "@/lib/api";
 import type { AuthUser } from "@/lib/types";
 
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<string | undefined>;
+  completeLogin: (challenge: string, code: string) => Promise<void>;
   signup: (email: string, name: string, password: string) => Promise<void>;
   loginWithGoogleToken: (idToken: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -35,11 +35,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token) {
-      const id = requestAnimationFrame(() => setLoading(false));
-      return () => cancelAnimationFrame(id);
-    }
+    // Remove tokens stored by previous versions.
+    window.localStorage.removeItem("noetrix_auth_token");
     let active = true;
     authMe()
       .then((res) => {
@@ -47,7 +44,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch(() => {
         if (active) {
-          setStoredToken(null);
           setUser(null);
         }
       })
@@ -61,34 +57,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await authLogin({ email, password });
-    setStoredToken(res.token);
-    setUser(res.user);
+    if (res.user) setUser(res.user);
+    return res.challenge;
+  }, []);
+
+  const completeLogin = useCallback(async (challenge: string, code: string) => {
+    setUser((await authLoginCode(challenge, code)).user);
   }, []);
 
   const signup = useCallback(
     async (email: string, name: string, password: string) => {
-      const res = await authSignup({ email, name, password });
-      setStoredToken(res.token);
-      setUser(res.user);
+      await authSignup({ email, name, password });
     },
     []
   );
 
   const loginWithGoogleToken = useCallback(async (idToken: string) => {
     const res = await authGoogle(idToken);
-    setStoredToken(res.token);
     setUser(res.user);
   }, []);
 
   const logout = useCallback(async () => {
     await authLogout();
-    setStoredToken(null);
     setUser(null);
   }, []);
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, signup, loginWithGoogleToken, logout }}
+      value={{ user, loading, login, completeLogin, signup, loginWithGoogleToken, logout }}
     >
       {children}
     </AuthContext.Provider>

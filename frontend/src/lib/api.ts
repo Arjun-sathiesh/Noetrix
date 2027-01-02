@@ -20,32 +20,14 @@ import type {
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8000";
 
-const TOKEN_KEY = "noetrix_auth_token";
-
-export function getStoredToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setStoredToken(token: string | null): void {
-  if (typeof window === "undefined") return;
-  try {
-    if (token) window.localStorage.setItem(TOKEN_KEY, token);
-    else window.localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    // ignore storage errors
-  }
-}
-
+// All API requests use an HttpOnly session cookie. No credentials enter JS storage.
 function authHeaders(extra?: HeadersInit): HeadersInit {
-  const token = getStoredToken();
-  const base: Record<string, string> = {};
-  if (token) base.Authorization = `Bearer ${token}`;
-  return { ...base, ...(extra as Record<string, string> | undefined) };
+  return { "X-Noetrix-Request": "1", ...(extra as Record<string, string> | undefined) };
+}
+
+function apiFetch(input: RequestInfo | URL, init: RequestInit = {}) {
+  return fetch(input, { ...init, credentials: "include",
+    headers: { ...authHeaders(), ...(init.headers as Record<string, string> | undefined) } });
 }
 
 async function parseError(res: Response): Promise<string> {
@@ -59,15 +41,17 @@ async function parseError(res: Response): Promise<string> {
 }
 
 export async function getHealth(): Promise<HealthStatus> {
-  const res = await fetch(`${API_BASE}/health`, { cache: "no-store" });
+  const res = await apiFetch(`${API_BASE}/health`, { cache: "no-store" });
   if (!res.ok) throw new Error(await parseError(res));
   return res.json();
 }
 
-export async function createRun(file: File): Promise<RunState> {
+export async function createRun(file: File, objective = "full", allowCloud = false): Promise<RunState> {
   const form = new FormData();
   form.append("file", file);
-  const res = await fetch(`${API_BASE}/runs`, {
+  form.append("objective", objective);
+  form.append("allow_cloud_analysis", String(allowCloud));
+  const res = await apiFetch(`${API_BASE}/runs`, {
     method: "POST",
     headers: authHeaders(),
     body: form,
@@ -77,7 +61,7 @@ export async function createRun(file: File): Promise<RunState> {
 }
 
 export async function listRuns(): Promise<{ runs: RunHistoryItem[]; authenticated: boolean }> {
-  const res = await fetch(`${API_BASE}/runs`, {
+  const res = await apiFetch(`${API_BASE}/runs`, {
     cache: "no-store",
     headers: authHeaders(),
   });
@@ -86,7 +70,7 @@ export async function listRuns(): Promise<{ runs: RunHistoryItem[]; authenticate
 }
 
 export async function deleteRunById(runId: string): Promise<void> {
-  const res = await fetch(`${API_BASE}/runs/${encodeURIComponent(runId)}`, {
+  const res = await apiFetch(`${API_BASE}/runs/${encodeURIComponent(runId)}`, {
     method: "DELETE",
     headers: authHeaders(),
   });
@@ -97,8 +81,8 @@ export async function authSignup(payload: {
   email: string;
   name: string;
   password: string;
-}): Promise<{ user: AuthUser; token: string }> {
-  const res = await fetch(`${API_BASE}/auth/signup`, {
+}): Promise<{ message: string }> {
+  const res = await apiFetch(`${API_BASE}/auth/signup`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -110,8 +94,8 @@ export async function authSignup(payload: {
 export async function authLogin(payload: {
   email: string;
   password: string;
-}): Promise<{ user: AuthUser; token: string }> {
-  const res = await fetch(`${API_BASE}/auth/login`, {
+}): Promise<{ user?: AuthUser; challenge?: string }> {
+  const res = await apiFetch(`${API_BASE}/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -120,8 +104,8 @@ export async function authLogin(payload: {
   return res.json();
 }
 
-export async function authGoogle(idToken: string): Promise<{ user: AuthUser; token: string }> {
-  const res = await fetch(`${API_BASE}/auth/google`, {
+export async function authGoogle(idToken: string): Promise<{ user: AuthUser }> {
+  const res = await apiFetch(`${API_BASE}/auth/google`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id_token: idToken }),
@@ -131,14 +115,15 @@ export async function authGoogle(idToken: string): Promise<{ user: AuthUser; tok
 }
 
 export async function authLogout(): Promise<void> {
-  await fetch(`${API_BASE}/auth/logout`, {
+  const res = await apiFetch(`${API_BASE}/auth/logout`, {
     method: "POST",
     headers: authHeaders(),
-  }).catch(() => {});
+  });
+  if (!res.ok) throw new Error(await parseError(res));
 }
 
 export async function authMe(): Promise<{ user: AuthUser }> {
-  const res = await fetch(`${API_BASE}/auth/me`, {
+  const res = await apiFetch(`${API_BASE}/auth/me`, {
     cache: "no-store",
     headers: authHeaders(),
   });
@@ -147,7 +132,7 @@ export async function authMe(): Promise<{ user: AuthUser }> {
 }
 
 export async function getRun(runId: string): Promise<RunState> {
-  const res = await fetch(`${API_BASE}/runs/${encodeURIComponent(runId)}`, {
+  const res = await apiFetch(`${API_BASE}/runs/${encodeURIComponent(runId)}`, {
     cache: "no-store",
   });
   if (!res.ok) throw new Error(await parseError(res));
@@ -155,7 +140,7 @@ export async function getRun(runId: string): Promise<RunState> {
 }
 
 export async function getProfileArtifact(runId: string): Promise<ProfileArtifact> {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE}/runs/${encodeURIComponent(runId)}/artifacts/profile`,
     { cache: "no-store" }
   );
@@ -167,7 +152,7 @@ export async function approveCleaning(
   runId: string,
   operations: CleaningOperation[]
 ): Promise<RunState> {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE}/runs/${encodeURIComponent(runId)}/approve-cleaning`,
     {
       method: "POST",
@@ -180,7 +165,7 @@ export async function approveCleaning(
 }
 
 export async function getEdaArtifact(runId: string): Promise<EdaArtifact> {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE}/runs/${encodeURIComponent(runId)}/artifacts/eda`,
     { cache: "no-store" }
   );
@@ -191,7 +176,7 @@ export async function getEdaArtifact(runId: string): Promise<EdaArtifact> {
 export async function getStatsTestsArtifact(
   runId: string
 ): Promise<StatsTestsArtifact> {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE}/runs/${encodeURIComponent(runId)}/artifacts/stats_tests`,
     { cache: "no-store" }
   );
@@ -200,7 +185,7 @@ export async function getStatsTestsArtifact(
 }
 
 export async function getChartsArtifact(runId: string): Promise<ChartsArtifact> {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE}/runs/${encodeURIComponent(runId)}/artifacts/charts`,
     { cache: "no-store" }
   );
@@ -211,7 +196,7 @@ export async function getChartsArtifact(runId: string): Promise<ChartsArtifact> 
 export async function getInsightsArtifact(
   runId: string
 ): Promise<InsightsArtifact> {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE}/runs/${encodeURIComponent(runId)}/artifacts/insights`,
     { cache: "no-store" }
   );
@@ -227,7 +212,7 @@ export function getReportDownloadUrl(
 }
 
 export async function getDashboardMeta(runId: string): Promise<DashboardMeta> {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE}/runs/${encodeURIComponent(runId)}/dashboard-meta`,
     { cache: "no-store" }
   );
@@ -240,7 +225,7 @@ export async function queryDashboard(
   filters: Record<string, string[]>,
   maxCharts = 20
 ): Promise<DashboardSnapshot> {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE}/runs/${encodeURIComponent(runId)}/dashboard-query`,
     {
       method: "POST",
@@ -262,7 +247,7 @@ export async function buildCustomDashboardChart(
     filters: Record<string, string[]>;
   }
 ): Promise<ChartItem> {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE}/runs/${encodeURIComponent(runId)}/dashboard-custom-chart`,
     {
       method: "POST",
@@ -282,7 +267,7 @@ export async function frameAutoMlGoal(
   runId: string,
   goal: string
 ): Promise<{ ml_spec: MlSpec }> {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/frame`,
     {
       method: "POST",
@@ -294,11 +279,28 @@ export async function frameAutoMlGoal(
   return res.json();
 }
 
+export async function approveAutoMlSettings(runId: string, mlSpec: MlSpec): Promise<{ml_spec: MlSpec}> {
+  const response = await apiFetch(`${API_BASE}/runs/${encodeURIComponent(runId)}/automl/approve`, {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ml_spec: mlSpec}),
+  });
+  if (!response.ok) throw new Error(await parseError(response));
+  return response.json();
+}
+
+export async function setCloudConsent(runId: string, allow: boolean): Promise<void> {
+  const response = await apiFetch(`${API_BASE}/runs/${encodeURIComponent(runId)}/cloud-consent`, {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({allow_cloud_analysis: allow}),
+  });
+  if (!response.ok) throw new Error(await parseError(response));
+}
+
 export async function trainAutoMlModels(
   runId: string,
   mlSpec: MlSpec
 ): Promise<AutoMlResponse> {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/train`,
     {
       method: "POST",
@@ -344,7 +346,7 @@ export async function trainAutoMlModelsStream(
   mlSpec: MlSpec,
   onEvent: (event: AutoMlStreamEvent) => void
 ): Promise<AutoMlResponse | null> {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/train-stream`,
     {
       method: "POST",
@@ -399,7 +401,7 @@ export async function tuneAutoMlModel(
     ml_spec?: MlSpec;
   }
 ): Promise<TuningResponse> {
-  const res = await fetch(
+  const res = await apiFetch(
     `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/tune`,
     {
       method: "POST",
@@ -417,4 +419,33 @@ export function getTunedModelDownloadUrl(runId: string): string {
 
 export function getPredictScriptDownloadUrl(runId: string): string {
   return `${API_BASE}/runs/${encodeURIComponent(runId)}/automl/predict-script/download`;
+}
+
+export async function verifyEmail(token: string): Promise<{message: string}> {
+  const res = await apiFetch(`${API_BASE}/auth/verify`, {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token}),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
+}
+
+export async function accountRecovery(email: string, resend = false) {
+  const res = await apiFetch(`${API_BASE}/auth/${resend ? "resend-verification" : "recovery"}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({email}),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json() as Promise<{message: string}>;
+}
+export async function resetPassword(token: string, password: string) {
+  const res = await apiFetch(`${API_BASE}/auth/reset-password`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({token, password}),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json() as Promise<{message: string}>;
+}
+
+export async function authLoginCode(challenge: string, code: string): Promise<{user: AuthUser}> {
+  const res = await apiFetch(`${API_BASE}/auth/login-code`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({challenge, code})});
+  if (!res.ok) throw new Error(await parseError(res));
+  return res.json();
 }

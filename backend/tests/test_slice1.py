@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from fastapi.testclient import TestClient
+from tests.helpers import TestClient, approve as approve_ml
 
 from app.api.main import app
 from app.core.artifacts import ArtifactStore

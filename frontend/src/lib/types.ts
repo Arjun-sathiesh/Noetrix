@@ -220,7 +220,8 @@ export interface DashboardSnapshot {
   charts: ChartItem[];
 }
 
-export type MlTaskType = "binary_cls" | "multiclass_cls" | "regression" | "clustering";
+export type MlTaskType =
+  "binary_cls" | "multiclass_cls" | "regression" | "clustering";
 export type MlSpeedPreset = "fast" | "balanced" | "thorough";
 
 export interface MlSpec {
@@ -272,6 +273,7 @@ export interface AutoMlResponse {
       selected: boolean;
     }[];
     best_model: LeaderboardEntry | null;
+    quality_warning?: string | null;
     leaderboard: LeaderboardEntry[];
     skipped_models: { model: string; reason: string }[];
   };
@@ -301,6 +303,7 @@ export interface TuningResponse {
     tune_rows: number;
     refit_total_rows: number;
     baseline_score: number | null;
+    quality_warning?: string | null;
     tuned_cv_score: number | null;
     tuned_train_score: number | null;
     davies_bouldin?: number | null;
@@ -309,7 +312,11 @@ export interface TuningResponse {
     improved: boolean;
     best_params: Record<string, string | number | boolean | null>;
     class_weight_selected: string | null;
-    trial_history: { trial: number; score: number | null; params: Record<string, unknown> }[];
+    trial_history: {
+      trial: number;
+      score: number | null;
+      params: Record<string, unknown>;
+    }[];
     explainability_method: string;
     feature_importance: FeatureImportanceItem[];
     duration_ms: number;
@@ -347,6 +354,23 @@ export interface InsightsArtifact {
 }
 
 export interface RunState {
+  allow_cloud_analysis?: boolean;
+  execution_plan?: {
+    basis: string;
+    objective: string;
+    tasks: { agent: string; tool: string; requires: string[] }[];
+    retry_limit: number;
+    revision_budget: number;
+  };
+  attempts?: Record<string, number>;
+  completed?: string[];
+  agent_messages?: {
+    sender: string;
+    receiver: string;
+    kind: string;
+    detail: string;
+    attempt: number;
+  }[];
   run_id: string;
   dataset_name: string;
   stage: string;

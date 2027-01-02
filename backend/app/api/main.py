@@ -10,14 +10,16 @@ from uuid import uuid4
 import json
 import queue
 import threading
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile, Request, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response, StreamingResponse
-from pydantic import BaseModel
+from fastapi.responses import Response, StreamingResponse, JSONResponse
+from starlette.concurrency import run_in_threadpool
+import shutil
+from app.core.security import SecurityMiddleware, cancel_job
+from pydantic import BaseModel, Field
 
-from app.agents.automl_agent import run_automl_agent
-from app.agents.ml_framing_agent import frame_ml_problem
-from app.agents.tuning_explain_agent import run_tuning_agent
+from app.agents.planner import Objective
+from app.agents.supervisor import supervise_ml
 from app.core.artifacts import ArtifactStore
 from app.core.auth import (
     authenticate_password,
@@ -48,8 +50,11 @@ from app.tools.visualization import build_custom_chart
 
 settings = get_settings()
 init_db()
-app = FastAPI(title=settings.app_name, version="0.1.0")
+app = FastAPI(title=settings.app_name, version="0.1.0",
+              docs_url=None if settings.production else "/docs",
+              redoc_url=None, openapi_url=None if settings.production else "/openapi.json")
 
+app.add_middleware(SecurityMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -77,7 +82,7 @@ class CustomChartRequest(BaseModel):
 
 
 class FrameMlRequest(BaseModel):
-    goal: str
+    goal: str = Field(min_length=1, max_length=2000)
 
 
 class TrainAutoMlRequest(BaseModel):
@@ -85,26 +90,26 @@ class TrainAutoMlRequest(BaseModel):
 
 
 class TuneModelRequest(BaseModel):
-    model_key: str
-    n_trials: int = 12
+    model_key: str = Field(min_length=1, max_length=80, pattern=r"^[a-zA-Z0-9_-]+$")
+    n_trials: int = Field(default=12, ge=1, le=30)
     allow_class_weight: bool = True
     baseline_score: float | None = None
     ml_spec: MlSpec | None = None
 
 
 class SignupRequest(BaseModel):
-    email: str
-    name: str
-    password: str
+    email: str = Field(max_length=254)
+    name: str = Field(max_length=100)
+    password: str = Field(min_length=12, max_length=128)
 
 
 class LoginRequest(BaseModel):
-    email: str
-    password: str
+    email: str = Field(max_length=254)
+    password: str = Field(min_length=1, max_length=128)
 
 
 class GoogleAuthRequest(BaseModel):
-    id_token: str
+    id_token: str = Field(max_length=8192)
 
 
 def _extract_bearer(authorization: str | None) -> str | None:
@@ -130,6 +135,26 @@ def _get_run_state(run_id: str) -> dict | None:
     return rec["state"] if rec else None
 
 
+def _public_payload(value):
+    if isinstance(value, dict):
+        return {key: _public_payload(item) for key, item in value.items()
+                if not key.endswith("_path") and key not in ("raw_data_path", "raw_upload_path")}
+    if isinstance(value, list):
+        return [_public_payload(item) for item in value]
+    return value
+
+
+def _public_state(state):
+    data = dict(state)
+    for key in ("raw_upload_path", "raw_data_path", "clean_data_path"):
+        data.pop(key, None)
+    data["artifact_paths"] = {key: "available" for key in data.get("artifact_paths", {})}
+    # Internal error payloads may contain parser input or filesystem locations.
+    data["errors"] = [{"agent": e.get("agent"), "message": "Processing failed. Review this step."}
+                      for e in data.get("errors", [])]
+    return data
+
+
 def _thread_config(run_id: str) -> dict:
     return {"configurable": {"thread_id": run_id}}
 
@@ -145,40 +170,127 @@ def health_check():
     }
 
 
-@app.post("/auth/signup")
-def auth_signup(payload: SignupRequest):
-    try:
-        user = create_user_with_password(payload.email, payload.name, payload.password)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+def _session_response(user, request):
+    delete_session(request.state.session_token)
     session = create_session(user["id"])
-    return {"user": user, "token": session["token"], "expires_at": session["expires_at"]}
+    response = JSONResponse({"user": user, "expires_at": session["expires_at"]})
+    cfg = get_settings()
+    response.set_cookie("noetrix_session", session["token"], httponly=True,
+                        secure=cfg.production or cfg.secure_cookies,
+                        samesite="lax", max_age=cfg.session_ttl_days * 86400, path="/")
+    return response
+
+
+@app.post("/auth/signup")
+def auth_signup(payload: SignupRequest, request: Request, background: BackgroundTasks):
+    from app.core.verification import register
+    try:
+        register(payload.email, payload.name, payload.password, background)
+    except Exception:
+        raise HTTPException(503, "Registration is temporarily unavailable.")
+    return {"message": "If registration is available, check your email to verify your account."}
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
+
+
+@app.post("/auth/verify")
+def verify_email(payload: VerifyEmailRequest):
+    from app.core.verification import verify
+    try:
+        verify(payload.token)
+    except ValueError:
+        raise HTTPException(400, "Invalid or expired verification link.")
+    return {"message": "Email verified. You can now sign in."}
+
+
+class RecoveryRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class ResetPasswordRequest(VerifyEmailRequest):
+    password: str = Field(min_length=12, max_length=128)
+
+
+@app.post("/auth/recovery")
+def recovery(payload: RecoveryRequest, background: BackgroundTasks):
+    return _request_account_link(payload.email, "reset", background)
+
+
+@app.post("/auth/resend-verification")
+def resend_verification(payload: RecoveryRequest, background: BackgroundTasks):
+    return _request_account_link(payload.email, "verify", background)
+
+
+def _request_account_link(email, purpose, background):
+    from app.core.verification import request_link
+    try:
+        request_link(email, purpose, background)
+    except ValueError:
+        raise HTTPException(503, "Email delivery is temporarily unavailable.")
+    return {"message": "If this account is eligible, check your email for a link."}
+
+
+@app.post("/auth/reset-password")
+def reset_account_password(payload: ResetPasswordRequest):
+    from app.core.verification import reset_password
+    try:
+        reset_password(payload.token, payload.password)
+    except ValueError:
+        raise HTTPException(400, "Invalid or expired recovery link.")
+    return {"message": "Password updated. Sign in again."}
 
 
 @app.post("/auth/login")
-def auth_login(payload: LoginRequest):
+def auth_login(payload: LoginRequest, request: Request, background: BackgroundTasks):
     try:
         user = authenticate_password(payload.email, payload.password)
     except ValueError as exc:
-        raise HTTPException(status_code=401, detail=str(exc)) from exc
-    session = create_session(user["id"])
-    return {"user": user, "token": session["token"], "expires_at": session["expires_at"]}
+        raise HTTPException(status_code=401, detail="Operation failed. Check the supplied settings.") from exc
+    if get_settings().email_mfa:
+        from app.core.verification import begin_login_challenge
+        try:
+            challenge = begin_login_challenge(user, background)
+        except ValueError:
+            raise HTTPException(429, "Try again later.")
+        return JSONResponse({"challenge": challenge}, status_code=202)
+    return _session_response(user, request)
+
+
+class LoginCodeRequest(BaseModel):
+    challenge: str = Field(min_length=20, max_length=128)
+    code: str = Field(pattern=r"^\d{8}$")
+
+
+@app.post("/auth/login-code")
+def auth_login_code(payload: LoginCodeRequest, request: Request):
+    from app.core.verification import complete_login_challenge
+    try:
+        user = complete_login_challenge(payload.challenge, payload.code)
+    except ValueError:
+        raise HTTPException(401, "Invalid or expired sign-in code.")
+    return _session_response(user, request)
 
 
 @app.post("/auth/google")
-def auth_google(payload: GoogleAuthRequest):
+def auth_google(payload: GoogleAuthRequest, request: Request):
+    from app.core.auth import AccountLinkRequired
     try:
         user = verify_and_upsert_google_user(payload.id_token)
+    except AccountLinkRequired as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=401, detail=str(exc)) from exc
-    session = create_session(user["id"])
-    return {"user": user, "token": session["token"], "expires_at": session["expires_at"]}
+        raise HTTPException(status_code=401, detail="Operation failed. Check the supplied settings.") from exc
+    return _session_response(user, request)
 
 
 @app.post("/auth/logout")
-def auth_logout(authorization: str | None = Header(default=None)):
-    delete_session(_extract_bearer(authorization))
-    return {"status": "signed_out"}
+def auth_logout(request: Request):
+    delete_session(request.state.session_token)
+    response = JSONResponse({"status": "signed_out"})
+    response.delete_cookie("noetrix_session", path="/")
+    return response
 
 
 @app.get("/auth/me")
@@ -200,15 +312,20 @@ def list_runs(authorization: str | None = Header(default=None)):
 @app.delete("/runs/{run_id}")
 def delete_run(run_id: str, authorization: str | None = Header(default=None)):
     user = _current_user_optional(authorization)
-    deleted = delete_run_record(run_id, user["id"] if user else None)
+    get_orchestrator().checkpointer.delete_thread(run_id)
+    directory = ArtifactStore().run_dir(run_id)
+    shutil.rmtree(directory)
+    deleted = delete_run_record(run_id, user["id"])
     if not deleted:
-        raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found.")
+        raise HTTPException(status_code=404, detail="Dataset not found.")
     return {"deleted": True, "run_id": run_id}
 
 
 @app.post("/runs")
 async def create_run(
     file: UploadFile = File(...),
+    objective: Objective = Form("full"),
+    allow_cloud_analysis: bool = Form(False),
     authorization: str | None = Header(default=None),
 ):
     """Upload a dataset and run Steps 1-3a until HITL Gate 1 (cleaning approval)."""
@@ -222,8 +339,14 @@ async def create_run(
             detail=f"Unsupported file format {ext!r}. Allowed: {sorted(SUPPORTED_EXTENSIONS)}",
         )
 
-    content = await file.read()
-    max_bytes = settings.max_upload_mb * 1024 * 1024
+    content = bytearray()
+    while chunk := await file.read(1024 * 1024):
+        content.extend(chunk)
+        if len(content) > get_settings().max_upload_mb * 1024 * 1024:
+            await file.close()
+            raise HTTPException(status_code=413, detail="File exceeds upload limit.")
+    await file.close()
+    max_bytes = get_settings().max_upload_mb * 1024 * 1024
     if len(content) > max_bytes:
         raise HTTPException(
             status_code=413,
@@ -231,14 +354,21 @@ async def create_run(
         )
 
     user = _current_user_optional(authorization)
+    from app.core.db import get_conn
+    with get_conn() as conn:
+        count = conn.execute("SELECT COUNT(*) FROM runs WHERE user_id = ?", (user["id"],)).fetchone()[0]
+    if count >= get_settings().max_runs_per_user:
+        raise HTTPException(429, "Dataset limit reached. Delete an existing dataset before uploading.")
     run_id = uuid4().hex[:12]
     store = ArtifactStore()
-    upload_path = store.save_bytes(run_id, f"upload{ext}", content)
+    upload_path = store.save_bytes(run_id, f"upload{ext}", bytes(content))
 
     initial_state = {
         "run_id": run_id,
         "dataset_name": file.filename,
         "stage": "uploaded",
+        "objective": objective,
+        "allow_cloud_analysis": allow_cloud_analysis,
         "raw_upload_path": upload_path,
         "artifact_paths": {},
         "errors": [],
@@ -247,12 +377,12 @@ async def create_run(
 
     graph = get_orchestrator()
     try:
-        state = graph.invoke(initial_state, config=_thread_config(run_id))
+        state = await run_in_threadpool(graph.invoke, initial_state, config=_thread_config(run_id))
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Failed to process dataset: {exc}") from exc
+        raise HTTPException(status_code=400, detail="Dataset processing failed. Check format and processing limits.") from exc
 
     upsert_run(run_id, dict(state), user_id=user["id"] if user else None)
-    return state
+    return _public_state(state)
 
 
 @app.get("/runs/{run_id}")
@@ -261,7 +391,7 @@ def get_run(run_id: str):
     state = _get_run_state(run_id)
     if not state:
         raise HTTPException(status_code=404, detail=f"Run {run_id!r} not found.")
-    return state
+    return _public_state(state)
 
 
 @app.get("/runs/{run_id}/artifacts/{artifact_name}")
@@ -293,7 +423,7 @@ def get_artifact(run_id: str, artifact_name: str):
         )
 
     store = ArtifactStore()
-    return store.load_json(target_path)
+    return _public_payload(store.load_json(target_path))
 
 
 @app.post("/runs/{run_id}/approve-cleaning")
@@ -315,6 +445,8 @@ def approve_cleaning(run_id: str, payload: ApproveCleaningRequest):
         )
 
     if payload.operations is not None:
+        if len({op.id for op in payload.operations}) != len(payload.operations):
+            raise HTTPException(status_code=422, detail="Cleaning operation IDs must be unique.")
         graph.update_state(
             config,
             {"cleaning_plan": [op.model_dump() for op in payload.operations]},
@@ -322,7 +454,7 @@ def approve_cleaning(run_id: str, payload: ApproveCleaningRequest):
 
     updated = graph.invoke(None, config=config)
     upsert_run(run_id, dict(updated))
-    return updated
+    return _public_state(updated)
 
 
 def _load_clean_df_for_run(run_id: str):
@@ -347,7 +479,7 @@ def dashboard_meta(run_id: str):
 
 @app.post("/runs/{run_id}/dashboard-query")
 def dashboard_query(run_id: str, payload: DashboardQueryRequest):
-    """Cross-filter KPIs and dynamic charts using Power BI–style slicers."""
+    """Cross-filter KPIs and dynamic charts using Power BIÃ¢â‚¬â€œstyle slicers."""
     df, _ = _load_clean_df_for_run(run_id)
     return compute_dashboard_snapshot(
         df,
@@ -372,14 +504,20 @@ def dashboard_custom_chart(run_id: str, payload: CustomChartRequest):
             group_col=payload.group_col,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail="Operation failed. Check the supplied settings.") from exc
 
 
 @app.get("/runs/{run_id}/export/clean-csv")
 def export_clean_csv(run_id: str):
     """Export the cleaned dataset as CSV for Power BI Desktop, Excel, or Tableau."""
     df, state = _load_clean_df_for_run(run_id)
-    name = Path(state.get("dataset_name", "dataset")).stem
+    name = "noetrix"
+    def spreadsheet_safe(value):
+        if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")):
+            return "'" + value
+        return value
+    df = df.map(spreadsheet_safe)
+    df.columns = [spreadsheet_safe(str(c)) for c in df.columns]
     csv_bytes = df.to_csv(index=False).encode("utf-8-sig")
     return Response(
         content=csv_bytes,
@@ -388,9 +526,25 @@ def export_clean_csv(run_id: str):
     )
 
 
+def _dispatch_ml(run_id, task, df, **kwargs):
+    graph = get_orchestrator()
+    config = _thread_config(run_id)
+    state = graph.get_state(config).values
+    messages = []
+    from app.core.model_policy import cloud_allowed
+    policy = cloud_allowed.set(state.get("allow_cloud_analysis") is True)
+    try:
+        return supervise_ml(state, messages, task, df, **kwargs)
+    finally:
+        cloud_allowed.reset(policy)
+        current = graph.get_state(config).values
+        graph.update_state(config, {"agent_messages": [*current.get("agent_messages", []), *messages]})
+        upsert_run(run_id, dict(graph.get_state(config).values))
+
+
 @app.post("/runs/{run_id}/automl/frame")
 def automl_frame(run_id: str, payload: FrameMlRequest):
-    """Agent 6: Convert plain-English ML goal into a validated MlSpec awaiting HITL Gate 2."""
+    """AutoML proposal phase. Return unapproved settings without starting training."""
     graph = get_orchestrator()
     snapshot = graph.get_state(_thread_config(run_id))
     if not snapshot or not snapshot.values:
@@ -399,10 +553,17 @@ def automl_frame(run_id: str, payload: FrameMlRequest):
     if not summary:
         raise HTTPException(status_code=400, detail="Dataset schema summary not available.")
 
-    ml_spec, trace_entry = frame_ml_problem(payload.goal, summary)
     store = ArtifactStore()
+    ml_spec, trace_entry = _dispatch_ml(
+        run_id, "automl_propose", store.load_parquet(snapshot.values["raw_data_path"]), goal=payload.goal
+    )
+    graph.update_state(_thread_config(run_id), {"approved_ml_spec": None})
+    stale = dict(snapshot.values.get("artifact_paths", {}))
+    for name in ("leaderboard", "tuning_result"):
+        stale.pop(name, None)
+    graph.update_state(_thread_config(run_id), {"artifact_paths": stale})
     spec_path = store.save_json(run_id, "ml_spec.json", ml_spec)
-    paths = dict(snapshot.values.get("artifact_paths", {}))
+    paths = dict(stale)
     paths["ml_spec"] = spec_path
 
     trace = list(snapshot.values.get("trace", []))
@@ -415,6 +576,62 @@ def automl_frame(run_id: str, payload: FrameMlRequest):
     if snap_after and snap_after.values:
         upsert_run(run_id, dict(snap_after.values))
     return {"ml_spec": ml_spec, "trace_entry": trace_entry}
+
+
+def _approved_settings(run_id, spec):
+    state = get_orchestrator().get_state(_thread_config(run_id)).values
+    if not spec.get("confirmed") or state.get("approved_ml_spec") != spec:
+        raise HTTPException(409, "Review and approve these exact ML settings before proceeding.")
+
+
+class CloudConsentRequest(BaseModel):
+    allow_cloud_analysis: bool
+
+
+@app.post("/runs/{run_id}/cloud-consent")
+def update_cloud_consent(run_id: str, payload: CloudConsentRequest):
+    graph = get_orchestrator()
+    config = _thread_config(run_id)
+    snapshot = graph.get_state(config)
+    if not snapshot or not snapshot.values:
+        raise HTTPException(409, "This run is not active in the current server session.")
+    from app.agents.planner import send
+    messages = list(snapshot.values.get("agent_messages", []))
+    send(messages, "user", "supervisor", "request",
+         "Cloud analysis consent granted." if payload.allow_cloud_analysis else "Cloud analysis consent withdrawn.")
+    graph.update_state(config, {"allow_cloud_analysis": payload.allow_cloud_analysis, "agent_messages": messages})
+    upsert_run(run_id, dict(graph.get_state(config).values))
+    return {"allow_cloud_analysis": payload.allow_cloud_analysis}
+
+
+@app.post("/runs/{run_id}/automl/approve")
+def approve_ml_settings(run_id: str, payload: TrainAutoMlRequest):
+    graph = get_orchestrator()
+    config = _thread_config(run_id)
+    state = graph.get_state(config).values
+    if "ml_spec" not in state.get("artifact_paths", {}):
+        raise HTTPException(409, "Prepare ML settings first.")
+    spec = payload.ml_spec.model_dump()
+    from app.agents.critics import check_ml
+    from app.tools.automl import _scoring_config
+    columns = {c["name"] for c in state["schema_summary"]["columns"]}
+    if (set(spec["excluded_columns"]) - columns
+            or _scoring_config(spec["task_type"], spec["metric"])[1] != spec["metric"]
+            or (spec["task_type"] != "clustering" and spec["target_column"] not in columns)
+            or (spec["task_type"] == "clustering" and spec["target_column"] is not None)
+            or not columns.difference(spec["excluded_columns"], {spec["target_column"]})):
+        raise HTTPException(422, "Invalid target, features or metric.")
+    try:
+        check_ml(ArtifactStore().load_parquet(state["raw_data_path"]), spec)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    spec["confirmed"] = True
+    paths = dict(state["artifact_paths"])
+    for key in ("leaderboard", "tuning_result"):
+        paths.pop(key, None)
+    graph.update_state(config, {"approved_ml_spec": spec, "artifact_paths": paths})
+    upsert_run(run_id, dict(graph.get_state(config).values))
+    return {"ml_spec": spec}
 
 
 @app.post("/runs/{run_id}/automl/train")
@@ -432,17 +649,25 @@ def automl_train(run_id: str, payload: TrainAutoMlRequest):
     store = ArtifactStore()
     raw_df = store.load_parquet(raw_path)
     spec_dict = payload.ml_spec.model_dump()
-    spec_dict["confirmed"] = True
+    _approved_settings(run_id, spec_dict)
+    if spec_dict["confirmed"] is not True:
+        raise HTTPException(status_code=409, detail="Review and confirm ML settings before training.")
+    current_paths = dict(snapshot.values.get("artifact_paths", {}))
+    current_paths.pop("leaderboard", None)
+    current_paths.pop("tuning_result", None)
+    graph.update_state(_thread_config(run_id), {"artifact_paths": current_paths})
     models_dir = store.run_dir(run_id) / "models"
 
     try:
-        results, explanation, trace_entry = run_automl_agent(raw_df, spec_dict, models_dir)
+        results, explanation, trace_entry = _dispatch_ml(
+            run_id, "automl", raw_df, spec=spec_dict, models_dir=models_dir
+        )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail="Operation failed. Check the supplied settings.") from exc
 
     lb_payload = {"ml_spec": spec_dict, "results": results, "explanation": explanation}
     lb_path = store.save_json(run_id, "leaderboard.json", lb_payload)
-    paths = dict(snapshot.values.get("artifact_paths", {}))
+    paths = dict(graph.get_state(_thread_config(run_id)).values.get("artifact_paths", {}))
     paths["leaderboard"] = lb_path
 
     trace = list(snapshot.values.get("trace", []))
@@ -454,11 +679,11 @@ def automl_train(run_id: str, payload: TrainAutoMlRequest):
     snap_after = graph.get_state(_thread_config(run_id))
     if snap_after and snap_after.values:
         upsert_run(run_id, dict(snap_after.values))
-    return lb_payload
+    return _public_payload(lb_payload)
 
 
 @app.post("/runs/{run_id}/automl/train-stream")
-def automl_train_stream(run_id: str, payload: TrainAutoMlRequest):
+def automl_train_stream(run_id: str, payload: TrainAutoMlRequest, request: Request):
     """Agent 7 (SSE): Stream live per-model progress & leaderboard rows as each model finishes."""
     graph = get_orchestrator()
     config = _thread_config(run_id)
@@ -472,17 +697,30 @@ def automl_train_stream(run_id: str, payload: TrainAutoMlRequest):
     store = ArtifactStore()
     raw_df = store.load_parquet(raw_path)
     spec_dict = payload.ml_spec.model_dump()
-    spec_dict["confirmed"] = True
+    _approved_settings(run_id, spec_dict)
+    if spec_dict["confirmed"] is not True:
+        raise HTTPException(status_code=409, detail="Review and confirm ML settings before training.")
+    current_paths = dict(snapshot.values.get("artifact_paths", {}))
+    current_paths.pop("leaderboard", None)
+    current_paths.pop("tuning_result", None)
+    graph.update_state(_thread_config(run_id), {"artifact_paths": current_paths})
     models_dir = store.run_dir(run_id) / "models"
-    event_q: queue.Queue[dict | None] = queue.Queue()
+    event_q: queue.Queue[dict | None] = queue.Queue(maxsize=64)
+    cancelled = cancel_job.get()
+    def publish(event):
+        while not cancelled.is_set():
+            try:
+                event_q.put(event, timeout=0.2)
+                return
+            except queue.Full:
+                continue
+        raise ValueError("Job cancelled.")
 
     def _worker():
         try:
-            results, explanation, trace_entry = run_automl_agent(
-                raw_df,
-                spec_dict,
-                models_dir,
-                on_progress=lambda ev: event_q.put(ev),
+            results, explanation, trace_entry = _dispatch_ml(
+                run_id, "automl", raw_df, spec=spec_dict, models_dir=models_dir,
+                on_progress=publish,
             )
             lb_payload = {"ml_spec": spec_dict, "results": results, "explanation": explanation}
             lb_path = store.save_json(run_id, "leaderboard.json", lb_payload)
@@ -495,20 +733,33 @@ def automl_train_stream(run_id: str, payload: TrainAutoMlRequest):
             snap_after = graph.get_state(config)
             if snap_after and snap_after.values:
                 upsert_run(run_id, dict(snap_after.values))
-            event_q.put({"type": "complete", "payload": lb_payload})
+            publish({"type": "complete", "payload": _public_payload(lb_payload)})
         except Exception as exc:
-            event_q.put({"type": "error", "message": str(exc)})
+            if not cancelled.is_set():
+                publish({"type": "error", "message": "Training failed or exceeded processing limits."})
         finally:
-            event_q.put(None)
+            if not cancelled.is_set():
+                publish(None)
 
-    def _generate():
-        thread = threading.Thread(target=_worker, daemon=True)
+    async def _generate():
+        from contextvars import copy_context
+        context = copy_context()
+        thread = threading.Thread(target=lambda: context.run(_worker), daemon=True)
         thread.start()
-        while True:
-            item = event_q.get()
-            if item is None:
-                break
-            yield f"data: {json.dumps(item)}\n\n"
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    item = await run_in_threadpool(event_q.get, True, 0.2)
+                except queue.Empty:
+                    continue
+                if item is None:
+                    break
+                yield f"data: {json.dumps(item)}\n\n"
+        finally:
+            cancelled.set()
+            await run_in_threadpool(thread.join, 10)
 
     return StreamingResponse(
         _generate(),
@@ -520,6 +771,13 @@ def automl_train_stream(run_id: str, payload: TrainAutoMlRequest):
 @app.get("/runs/{run_id}/automl/models/{model_key}/download")
 def download_trained_model(run_id: str, model_key: str):
     """Download a trained joblib pipeline artifact."""
+    state = _get_run_state(run_id)
+    paths = state.get("artifact_paths", {})
+    if "leaderboard" not in paths:
+        raise HTTPException(404, "Reviewed model not available.")
+    board = ArtifactStore().load_json(paths["leaderboard"])["results"]["leaderboard"]
+    if model_key not in {m["key"] for m in board}:
+        raise HTTPException(404, "Reviewed model not available.")
     safe_key = "".join(c for c in model_key if c.isalnum() or c in ("_", "-"))
     store = ArtifactStore()
     path = store.run_dir(run_id) / "models" / f"{safe_key}.joblib"
@@ -557,22 +815,29 @@ def automl_tune(run_id: str, payload: TuneModelRequest):
     else:
         raise HTTPException(status_code=400, detail="No ML specification found. Frame and train a model first.")
 
+    _approved_settings(run_id, ml_spec)
+    if "leaderboard" not in paths:
+        raise HTTPException(409, "Train and review a model before tuning.")
+    leaderboard = store.load_json(paths["leaderboard"])["results"]["leaderboard"]
+    chosen = next((r for r in leaderboard if r["key"] == payload.model_key), None)
+    if chosen is None:
+        raise HTTPException(422, "Select a model from the reviewed leaderboard.")
+    paths.pop("tuning_result", None)
+    graph.update_state(config, {"artifact_paths": paths})
     raw_df = store.load_parquet(raw_path)
     run_dir = store.run_dir(run_id)
 
     try:
-        results, insight, trace_entry = run_tuning_agent(
-            df=raw_df,
-            ml_spec=ml_spec,
+        results, insight, trace_entry = _dispatch_ml(
+            run_id, "tuning", raw_df, spec=ml_spec,
             model_key=payload.model_key,
-            run_id=run_id,
             run_dir=run_dir,
             n_trials=payload.n_trials,
             allow_class_weight=payload.allow_class_weight,
-            baseline_score=payload.baseline_score,
+            baseline_score=chosen["cv_score"],
         )
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail="Operation failed. Check the supplied settings.") from exc
 
     tune_payload = {"results": results, "insight": insight}
     tune_path = store.save_json(run_id, "tuning_result.json", tune_payload)
@@ -584,13 +849,15 @@ def automl_tune(run_id: str, payload: TuneModelRequest):
     snap_after = graph.get_state(config)
     if snap_after and snap_after.values:
         upsert_run(run_id, dict(snap_after.values))
-    return tune_payload
+    return _public_payload(tune_payload)
 
 
 @app.get("/runs/{run_id}/automl/tuned-model/download")
 def download_tuned_model(run_id: str):
     """Download the Optuna-tuned full-dataset joblib pipeline."""
     store = ArtifactStore()
+    if "tuning_result" not in _get_run_state(run_id).get("artifact_paths", {}):
+        raise HTTPException(404, "Reviewed tuning result not available.")
     path = store.run_dir(run_id) / "tuned_model.joblib"
     if not path.exists():
         raise HTTPException(status_code=404, detail="Tuned model artifact not found.")
@@ -605,6 +872,8 @@ def download_tuned_model(run_id: str):
 def download_predict_script(run_id: str):
     """Download ready-to-run predict.py inference script."""
     store = ArtifactStore()
+    if "tuning_result" not in _get_run_state(run_id).get("artifact_paths", {}):
+        raise HTTPException(404, "Reviewed tuning result not available.")
     path = store.run_dir(run_id) / "predict.py"
     if not path.exists():
         raise HTTPException(status_code=404, detail="Inference script not found.")

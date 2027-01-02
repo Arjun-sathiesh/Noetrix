@@ -1,21 +1,47 @@
 @import "tailwindcss";
 
+/* Signed-in workspace palette */
+@theme static {
+  --color-desk-canvas: #1b1319;
+  --color-desk-rail: #110d11;
+  --color-desk-panel: #291e26;
+  --color-desk-inset: #21171e;
+  --color-desk-raised: #382932;
+  --color-desk-line: #503841;
+  --color-desk-strong: #825864;
+  --color-desk-ink: #fff4eb;
+  --color-desk-body: #e4d1ca;
+  --color-desk-muted: #c5aca9;
+  --color-desk-action: #ff996f;
+  --color-desk-hover: #ffb999;
+  --color-desk-on-action: #30151b;
+  --color-desk-accent: #ffb293;
+  --color-desk-tint: #48262c;
+  --color-desk-tint-hover: #63353b;
+  --color-desk-amber: #ffd18c;
+  --color-desk-warning: #463021;
+  --color-desk-green: #99e0c5;
+  --color-desk-success: #193832;
+  --color-desk-rose: #ff9eac;
+  --color-desk-error: #48202d;
+  --color-desk-blue: #aacaff;
+}
+
 :root {
-  --bg-canvas: #f6f5f0;
+  --bg-canvas: #F3F4FB;
   --bg-surface: #ffffff;
-  --bg-subtle: #eceae2;
-  --ink-primary: #111111;
-  --ink-secondary: #444440;
-  --ink-muted: #71716a;
-  --border-hairline: #dfddd4;
+  --bg-subtle: #E9EAF5;
+  --ink-primary: #101023;
+  --ink-secondary: #50506B;
+  --ink-muted: #66667F;
+  --border-hairline: #DDDEEC;
 
-  /* Flat Swiss Editorial Solid Palette — ZERO gradients */
-  --accent-primary: #e84a27;
-  --accent-primary-hover: #c93a1b;
-  --accent-primary-soft: #fef0ec;
+  --accent-primary: #5741C4;
+  --accent-primary-hover: #39268C;
+  --accent-primary-soft: #EBE9FF;
 
-  --accent-blue: #1d4ed8;
-  --accent-blue-soft: #eef3ff;
+  --accent-blue: #5741C4;
+  --accent-blue-soft: #EBE9FF;
 
   --accent-green: #15803d;
   --accent-green-soft: #ecfdf3;
@@ -23,7 +49,7 @@
   --accent-ochre: #b45309;
   --accent-ochre-soft: #fef7e0;
 
-  --accent-ink: #111111;
+  --accent-ink: #101023;
 }
 
 @theme inline {
@@ -66,7 +92,7 @@ body {
 }
 
 .skeleton-shimmer {
-  background-color: #e9e7de;
+  background-color: #E9EAF5;
   animation: pulseSoft 1.4s ease-in-out infinite;
 }
 

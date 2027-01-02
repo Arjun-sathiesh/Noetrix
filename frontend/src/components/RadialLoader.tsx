@@ -53,7 +53,7 @@ export function RadialLoader() {
           aria-valuenow={Math.round(progress * 100)}
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.36, ease: [0.22, 1, 0.36, 1] } }}
-          className="fixed inset-0 z-[100] grid place-content-center bg-[#FAF9F7]"
+          className="fixed inset-0 z-[100] grid place-content-center bg-desk-inset"
         >
           <motion.div
             initial={{ scale: 0.94, opacity: 0.6 }}
@@ -70,9 +70,9 @@ export function RadialLoader() {
               >
                 <defs>
                   <linearGradient id="noetrixRingGrad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#0F5132" />
-                    <stop offset="50%" stopColor="#0F766E" />
-                    <stop offset="100%" stopColor="#D95D39" />
+                    <stop offset="0%" stopColor="#ff996f" />
+                    <stop offset="50%" stopColor="#ffd18c" />
+                    <stop offset="100%" stopColor="#ff996f" />
                   </linearGradient>
                 </defs>
                 <circle
@@ -80,7 +80,7 @@ export function RadialLoader() {
                   cy="50"
                   r={RADIUS}
                   fill="none"
-                  stroke="#E8E5DC"
+                  stroke="#503841"
                   strokeWidth="2.5"
                 />
                 <circle
@@ -96,17 +96,17 @@ export function RadialLoader() {
                 />
               </svg>
 
-              <div className="grid h-16 w-16 place-items-center rounded-2xl border border-[#E4E2DA] bg-white shadow-[0_6px_24px_rgba(15,81,50,0.08)]">
-                <span className="font-serif text-3xl italic text-[#0F5132]">
+              <div className="grid h-16 w-16 place-items-center rounded-2xl border border-desk-line bg-desk-panel shadow-[0_6px_24px_rgba(15,81,50,0.08)]">
+                <span className="font-semibold tracking-tight text-3xl italic text-desk-accent">
                   N
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 font-mono text-[11px] font-medium tracking-[0.14em] text-[#52525B] tabular-nums">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-pulse-soft" />
+            <div className="flex items-center gap-2 font-mono text-[11px] font-medium tracking-[0.14em] text-desk-body tabular-nums">
+              <span className="h-1.5 w-1.5 rounded-full bg-desk-green animate-pulse-soft" />
               <span>NOETRIX</span>
-              <span className="text-[#0F5132]">{Math.round(progress * 100)}%</span>
+              <span className="text-desk-accent">{Math.round(progress * 100)}%</span>
             </div>
           </motion.div>
         </motion.div>

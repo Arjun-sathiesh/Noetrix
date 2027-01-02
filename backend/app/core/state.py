@@ -123,6 +123,18 @@ class RunState(TypedDict, total=False):
     dataset_name: str
     stage: str
 
+    objective: str
+    allow_cloud_analysis: bool
+    execution_plan: dict[str, Any]
+    agent_messages: list[dict[str, Any]]
+    attempts: dict[str, int]
+    completed: list[str]
+    current_task: str
+    next_task: str
+    execution_mode: str
+    approved_ml_spec: dict[str, Any] | None
+    caption_mismatch: bool
+
     # File pointers in ArtifactStore
     raw_upload_path: str
     raw_data_path: str

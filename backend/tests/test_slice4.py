@@ -3,10 +3,10 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from fastapi.testclient import TestClient
+from tests.helpers import TestClient, approve as approve_ml
 
 from app.api.main import app
-from app.agents.ml_framing_agent import frame_ml_problem
+from app.agents.automl_agent import frame_ml_problem
 from app.tools.automl import run_automl_training
 
 
@@ -155,7 +155,8 @@ def test_fastapi_automl_frame_train_and_model_download(tmp_path: Path, monkeypat
 
     # Train using 3 folds for fast CI
     ml_spec["cv_folds"] = 3
-    train = client.post(f"/runs/{run_id}/automl/train", json={"ml_spec": ml_spec})
+    ml_spec = approve_ml(client, run_id, ml_spec)
+    train = client.post(f"/runs/{run_id}/automl/train", json={"ml_spec": {**ml_spec, "confirmed": True}})
     assert train.status_code == 200
     payload = train.json()
     winner_key = payload["results"]["best_model"]["key"]
@@ -192,7 +193,8 @@ def test_automl_train_stream_sse_emits_live_events(tmp_path: Path, monkeypatch):
         "excluded_columns": ["customer_id"],
     }
 
-    with client.stream("POST", f"/runs/{run_id}/automl/train-stream", json={"ml_spec": spec}) as resp:
+    spec = approve_ml(client, run_id, spec)
+    with client.stream("POST", f"/runs/{run_id}/automl/train-stream", json={"ml_spec": {**spec, "confirmed": True}}) as resp:
         assert resp.status_code == 200
         body = "".join(resp.iter_text())
 

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from fastapi.testclient import TestClient
+from tests.helpers import TestClient, approve as approve_ml
 
 from app.api.main import app
 from app.tools.eda import compute_eda

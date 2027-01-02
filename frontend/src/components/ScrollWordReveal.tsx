@@ -20,7 +20,7 @@ function Word({
     <motion.span
       style={{ opacity, y }}
       className={`mr-[0.26em] inline-block ${
-        highlight ? "italic text-[#E84A27]" : ""
+        highlight ? "italic text-[#5741C4]" : ""
       }`}
     >
       {word}

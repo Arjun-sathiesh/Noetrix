@@ -4,9 +4,11 @@ from typing import Any
 
 from app.core.artifacts import ArtifactStore
 from app.core.llm import get_llm
+from app.agents.guardrails import fallback_reason, invoke, grounded
 from app.core.state import ProfileInsight, RunState
 from app.tools.ingestion import load_dataset_with_meta
 from app.tools.profiling import compact_schema_summary, profile_dataframe
+from app.core.jobs import run_task
 
 
 def _fallback_profile_insight(summary: dict[str, Any]) -> dict[str, Any]:
@@ -23,27 +25,40 @@ def _fallback_profile_insight(summary: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def ingest_and_profile_node(state: RunState) -> dict[str, Any]:
-    """Agent 1 (Steps 1-2): Ingest dataset to immutable raw.parquet and profile it."""
+def ingest_node(state: RunState) -> dict[str, Any]:
+    return run_task("app.agents.profiler_agent", "_ingest", state)
+
+
+def _ingest(state: RunState) -> dict[str, Any]:
+    """Read the upload once and expose only dimensions, names and inferred types."""
+    store = ArtifactStore()
+    df, meta = load_dataset_with_meta(state["raw_upload_path"])
+    path = store.save_parquet(state["run_id"], "raw.parquet", df)
+    numeric = set(df.select_dtypes(include="number").columns)
+    columns = [{"name": name, "dtype": str(dtype),
+                "role": "numeric" if name in numeric else "unknown"}
+               for name, dtype in df.dtypes.items()]
+    return {"stage": "ingested", "raw_data_path": path, "ingestion_meta": meta,
+            "schema_summary": {"row_count": len(df), "column_count": len(columns),
+                               "columns": columns}}
+
+
+def profile_node(state: RunState) -> dict[str, Any]:
     started = time.perf_counter()
     run_id = state["run_id"]
     store = ArtifactStore()
-
-    df, ingestion_meta = load_dataset_with_meta(state["raw_upload_path"])
-    raw_parquet_path = store.save_parquet(run_id, "raw.parquet", df)
-
+    df = store.load_parquet(state["raw_data_path"])
     profile = profile_dataframe(df)
     profile_path = store.save_json(run_id, "profile.json", profile)
     summary = compact_schema_summary(profile)
 
-    llm = get_llm(temperature=0.0)
+    llm = None if state.get("execution_mode") == "computed_only" else get_llm(temperature=0.0)
     used_llm = False
     llm_error: str | None = None
     insight: dict[str, Any]
 
     if llm is not None:
         try:
-            structured = llm.with_structured_output(ProfileInsight)
             prompt = (
                 "You are a senior data analyst profiling a real-world dataset. "
                 "Analyze this compact schema summary (do NOT invent any numbers). "
@@ -52,8 +67,8 @@ def ingest_and_profile_node(state: RunState) -> dict[str, Any]:
                 "target columns.\n\n"
                 f"Schema summary:\n{json.dumps(summary, indent=2)}"
             )
-            result = structured.invoke(prompt)
-            insight = result.model_dump()
+            result = invoke(llm, ProfileInsight, prompt)
+            insight = grounded(result, summary)
             # Filter hallucinated column names against real columns
             valid_cols = {c["name"] for c in summary["columns"]}
             insight["id_or_leakage_columns"] = [
@@ -64,7 +79,7 @@ def ingest_and_profile_node(state: RunState) -> dict[str, Any]:
             ]
             used_llm = True
         except Exception as exc:
-            llm_error = str(exc)
+            llm_error = fallback_reason(exc)
             insight = _fallback_profile_insight(summary)
     else:
         insight = _fallback_profile_insight(summary)
@@ -76,7 +91,7 @@ def ingest_and_profile_node(state: RunState) -> dict[str, Any]:
     trace = list(state.get("trace", []))
     trace_entry: dict[str, Any] = {
         "agent": "profiler_agent",
-        "stage": "steps_1_2_ingest_profile",
+        "stage": "profile",
         "used_llm": used_llm,
         "duration_ms": duration_ms,
     }
@@ -86,8 +101,6 @@ def ingest_and_profile_node(state: RunState) -> dict[str, Any]:
 
     return {
         "stage": "profiled",
-        "raw_data_path": raw_parquet_path,
-        "ingestion_meta": ingestion_meta,
         "artifact_paths": artifact_paths,
         "schema_summary": summary,
         "profile_insight": insight,

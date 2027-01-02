@@ -8,10 +8,13 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from app.agents.planner import has_revision
 from app.core.artifacts import ArtifactStore
 from app.core.llm import get_llm
+from app.agents.guardrails import fallback_reason, invoke, Rejected
 from app.core.state import RunState, VisualizationPlan
 from app.tools.visualization import build_charts
+from app.agents.critics import numbers
 
 
 def visualization_node(state: RunState) -> dict[str, Any]:
@@ -25,14 +28,14 @@ def visualization_node(state: RunState) -> dict[str, Any]:
     eda = store.load_json(paths["eda"])
     stats_tests = store.load_json(paths["stats_tests"])
 
-    charts = build_charts(df, eda, stats_tests)
+    charts = build_charts(df, eda, stats_tests, max_charts=state.get("execution_plan", {}).get("max_charts", 20))
+    mismatch = False
 
     used_llm = False
     llm_error: str | None = None
-    llm = get_llm(temperature=0.0)
+    llm = None if state.get("execution_mode") == "computed_only" or has_revision(state, "visualization") else get_llm(temperature=0.0)
     if llm is not None and charts:
         try:
-            structured = llm.with_structured_output(VisualizationPlan)
             chart_briefs = [
                 {
                     "chart_id": c["id"],
@@ -42,7 +45,7 @@ def visualization_node(state: RunState) -> dict[str, Any]:
                 }
                 for c in charts
             ]
-            resp = structured.invoke(
+            resp = invoke(llm, VisualizationPlan,
                 [
                     SystemMessage(
                         content=(
@@ -55,15 +58,22 @@ def visualization_node(state: RunState) -> dict[str, Any]:
                 ]
             )
             by_id = {cap.chart_id: cap for cap in resp.captions}
+            if (not by_id or len(by_id) != len(resp.captions)
+                    or not by_id.keys() <= {c["id"] for c in charts}):
+                raise Rejected()
             for chart in charts:
                 if chart["id"] in by_id:
+                    proposed = by_id[chart["id"]]
+                    if (numbers(proposed.caption) != numbers(chart["caption"]) or
+                            numbers(proposed.title) != numbers(chart["title"])):
+                        mismatch = True
                     chart["title"] = by_id[chart["id"]].title
                     chart["caption"] = by_id[chart["id"]].caption
                     if "layout" in chart["figure"] and "title" in chart["figure"]["layout"]:
                         chart["figure"]["layout"]["title"]["text"] = chart["title"]
             used_llm = True
         except Exception as exc:
-            llm_error = str(exc)
+            llm_error = fallback_reason(exc)
 
     charts_path = store.save_json(run_id, "charts.json", {"charts": charts})
     paths["charts"] = charts_path
@@ -94,5 +104,6 @@ def visualization_node(state: RunState) -> dict[str, Any]:
         "stage": "visualized",
         "artifact_paths": paths,
         "charts_meta": charts_meta,
+        "caption_mismatch": mismatch,
         "trace": trace,
     }

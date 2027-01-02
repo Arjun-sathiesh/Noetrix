@@ -3,7 +3,7 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-from fastapi.testclient import TestClient
+from tests.helpers import TestClient, approve as approve_ml
 
 from app.api.main import app
 from app.tools.tuning import run_optuna_tuning_and_explain
@@ -80,6 +80,16 @@ def test_fastapi_tune_and_artifact_downloads(tmp_path: Path, monkeypatch):
         "excluded_columns": [],
     }
 
+    spec = approve_ml(client, run_id, spec)
+    from app.orchestrator.graph import get_orchestrator
+    from app.core.artifacts import ArtifactStore
+    graph = get_orchestrator()
+    config = {"configurable": {"thread_id": run_id}}
+    state = graph.get_state(config).values
+    paths = dict(state["artifact_paths"])
+    paths["leaderboard"] = ArtifactStore().save_json(run_id, "leaderboard.json",
+        {"results": {"leaderboard": [{"key": "decision_tree_cls", "cv_score": 0.5}]}})
+    graph.update_state(config, {"artifact_paths": paths})
     tune_resp = client.post(
         f"/runs/{run_id}/automl/tune",
         json={

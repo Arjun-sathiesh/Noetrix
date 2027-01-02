@@ -20,9 +20,9 @@ const ORBIT_CARDS: OrbitCardItem[] = [
     tag: "STEP 02",
     title: "Schema Profile",
     metric: "14 cols · 98% valid",
-    accent: "#0F5132",
-    soft: "#E6F5EE",
-    border: "#B7DFCA",
+    accent: "#5741C4",
+    soft: "#EBE9FF",
+    border: "#D1CBFA",
     visual: "ledger",
   },
   {
@@ -30,8 +30,8 @@ const ORBIT_CARDS: OrbitCardItem[] = [
     tag: "STEP 03",
     title: "Outlier Cap",
     metric: "IQR · 42 trimmed",
-    accent: "#D95D39",
-    soft: "#FDEFEA",
+    accent: "#5741C4",
+    soft: "#EBE9FF",
     border: "#F4C6B7",
     visual: "scatter",
   },
@@ -40,9 +40,9 @@ const ORBIT_CARDS: OrbitCardItem[] = [
     tag: "STEP 04",
     title: "Correlations",
     metric: "r = 0.84 strong",
-    accent: "#1D4ED8",
-    soft: "#EAF1FF",
-    border: "#BFD4FF",
+    accent: "#5741C4",
+    soft: "#EBE9FF",
+    border: "#D1CBFA",
     visual: "heatmap",
   },
   {
@@ -100,9 +100,9 @@ const ORBIT_CARDS: OrbitCardItem[] = [
     tag: "DISCOVERY",
     title: "Segments",
     metric: "k = 4 clusters",
-    accent: "#1D4ED8",
-    soft: "#EAF1FF",
-    border: "#BFD4FF",
+    accent: "#5741C4",
+    soft: "#EBE9FF",
+    border: "#D1CBFA",
     visual: "clusters",
   },
 ];
@@ -177,7 +177,7 @@ function MiniCardArtwork({ type, accent }: { type: OrbitCardItem["visual"]; acce
               cx={cx}
               cy={cy}
               r={r}
-              fill={idx === 8 ? "#18181B" : accent}
+              fill={idx === 8 ? "#101023" : accent}
               fillOpacity={idx === 8 ? 0.35 : 0.78}
             />
           ))}
@@ -234,12 +234,12 @@ function MiniCardArtwork({ type, accent }: { type: OrbitCardItem["visual"]; acce
     case "clusters":
       return (
         <svg viewBox="0 0 120 68" className="h-full w-full" aria-hidden="true">
-          <circle cx="30" cy="24" r="14" fill="#1D4ED8" fillOpacity="0.18" />
-          <circle cx="30" cy="24" r="4" fill="#1D4ED8" />
-          <circle cx="80" cy="22" r="12" fill="#D95D39" fillOpacity="0.22" />
-          <circle cx="80" cy="22" r="4" fill="#D95D39" />
-          <circle cx="56" cy="48" r="14" fill="#0F5132" fillOpacity="0.18" />
-          <circle cx="56" cy="48" r="4" fill="#0F5132" />
+          <circle cx="30" cy="24" r="14" fill="#5741C4" fillOpacity="0.18" />
+          <circle cx="30" cy="24" r="4" fill="#5741C4" />
+          <circle cx="80" cy="22" r="12" fill="#5741C4" fillOpacity="0.22" />
+          <circle cx="80" cy="22" r="4" fill="#5741C4" />
+          <circle cx="56" cy="48" r="14" fill="#5741C4" fillOpacity="0.18" />
+          <circle cx="56" cy="48" r="4" fill="#5741C4" />
           <circle cx="98" cy="48" r="10" fill="#7C3AED" fillOpacity="0.2" />
           <circle cx="98" cy="48" r="3.5" fill="#7C3AED" />
         </svg>
@@ -274,18 +274,18 @@ export function OrbitGallery() {
   return (
     <section
       ref={sectionRef}
-      className="relative mx-auto max-w-6xl overflow-hidden border-t border-[#DFDDD4] px-6 py-24"
+      className="relative mx-auto max-w-6xl overflow-hidden border-t border-[#DDDEEC] px-6 py-24"
     >
       <div className="relative z-10 mx-auto mb-10 max-w-2xl text-center">
         <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#0F766E]">
           Live artifact orbit
         </p>
-        <h2 className="mt-3 font-serif text-4xl leading-[1.08] tracking-tight text-[#18181B] sm:text-5xl">
+        <h2 className="mt-3 font-serif text-4xl leading-[1.08] tracking-tight text-[#101023] sm:text-5xl">
           Every run creates a{" "}
-          <span className="italic text-[#D95D39]">living folio</span> of
+          <span className="italic text-[#5741C4]">living folio</span> of
           verified outputs.
         </h2>
-        <p className="mt-3 text-sm leading-relaxed text-[#52525B]">
+        <p className="mt-3 text-sm leading-relaxed text-[#50506B]">
           Scroll to tilt the orbit, or hover any card to pause and inspect the
           deterministic artifacts our agents generate.
         </p>
@@ -337,7 +337,7 @@ export function OrbitGallery() {
                   </div>
 
                   <div>
-                    <p className="text-[13px] font-semibold leading-tight text-[#18181B]">
+                    <p className="text-[13px] font-semibold leading-tight text-[#101023]">
                       {card.title}
                     </p>
                     <p

@@ -67,6 +67,31 @@ def init_db() -> None:
             """
         )
 
+        columns = {r["name"] for r in conn.execute("PRAGMA table_info(users)")}
+        if "google_sub" not in columns:
+            conn.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_google_sub ON users(google_sub)")
+        if "email_verified" not in columns:
+            conn.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1")
+        conn.execute("""CREATE TABLE IF NOT EXISTS email_verifications (
+            token TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires REAL NOT NULL,
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE)""")
+        # Revoke legacy plaintext sessions rather than keeping reusable tokens.
+        conn.execute("DELETE FROM sessions WHERE token NOT LIKE 'sha256:%'")
+        conn.executescript("""
+            CREATE TABLE IF NOT EXISTS login_challenges (
+                id TEXT PRIMARY KEY, user_id TEXT NOT NULL, digest TEXT NOT NULL,
+                expires REAL NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE);
+            CREATE TABLE IF NOT EXISTS password_resets (
+                token TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires REAL NOT NULL,
+                FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE);
+            CREATE TABLE IF NOT EXISTS security_limits (
+                key TEXT PRIMARY KEY, count INTEGER NOT NULL, expires REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS job_leases (
+                key TEXT PRIMARY KEY, user_id TEXT NOT NULL, expires REAL NOT NULL);
+        """)
+
 
 def upsert_run(
     run_id: str,
@@ -139,6 +164,8 @@ def get_run_record(run_id: str) -> dict[str, Any] | None:
 
 
 def list_runs_for_user(user_id: str | None) -> list[dict[str, Any]]:
+    if not user_id:
+        return []
     init_db()
     with get_conn() as conn:
         if user_id:
@@ -189,6 +216,8 @@ def list_runs_for_user(user_id: str | None) -> list[dict[str, Any]]:
 
 
 def delete_run_record(run_id: str, user_id: str | None = None) -> bool:
+    if not user_id:
+        return False
     init_db()
     with get_conn() as conn:
         if user_id:

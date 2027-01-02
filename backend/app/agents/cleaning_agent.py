@@ -2,8 +2,10 @@ import json
 import time
 from typing import Any
 
+from app.agents.planner import send
 from app.core.artifacts import ArtifactStore
 from app.core.llm import get_llm
+from app.agents.guardrails import fallback_reason, invoke, Rejected
 from app.core.state import CleaningOperation, CleaningPlan, RunState
 from app.tools.cleaning import (
     ALLOWED_ACTIONS,
@@ -120,14 +122,13 @@ def propose_cleaning_node(state: RunState) -> dict[str, Any]:
     # Always compute the exhaustive deterministic safety floor
     baseline_ops = build_heuristic_cleaning_plan(profile)
 
-    llm = get_llm(temperature=0.0)
+    llm = None if state.get("execution_mode") == "computed_only" else get_llm(temperature=0.0)
     used_llm = False
     llm_error: str | None = None
     plan: CleaningPlan
 
     if llm is not None:
         try:
-            structured = llm.with_structured_output(CleaningPlan)
             actions_list = ", ".join(sorted(ALLOWED_ACTIONS))
             baseline_preview = [
                 {"action": op.action, "column": op.column, "reason": op.reason}
@@ -148,8 +149,23 @@ def propose_cleaning_node(state: RunState) -> dict[str, Any]:
                 f"Deterministic baseline plan ({len(baseline_preview)} ops):\n"
                 f"{json.dumps(baseline_preview, indent=2)}"
             )
-            raw_plan = structured.invoke(prompt)
+            raw_plan = invoke(llm, CleaningPlan, prompt)
             validated_llm_ops = validate_cleaning_operations(raw_plan.operations, valid_cols)
+
+            seen = set()
+            dropped = {op.column for op in validated_llm_ops if op.action == "drop_column"}
+            if len(validated_llm_ops) != len(raw_plan.operations) or dropped == valid_cols:
+                raise Rejected()
+            for op in validated_llm_ops:
+                key = (op.column, _op_category(op.action))
+                if key in seen or (op.column in dropped and op.action != "drop_column"):
+                    raise Rejected()
+                seen.add(key)
+                if op.params and (op.action != "normalize_case" or set(op.params) != {"case"}
+                                  or op.params["case"] not in ("lower", "title")):
+                    raise Rejected()
+                if op.action == "drop_column":
+                    op.approved = False
 
             if validated_llm_ops or not baseline_ops:
                 merged_ops, restored_crit, restored_opt = _merge_hybrid_plan(
@@ -172,7 +188,7 @@ def propose_cleaning_node(state: RunState) -> dict[str, Any]:
                     operations=baseline_ops,
                 )
         except Exception as exc:
-            llm_error = str(exc)
+            llm_error = fallback_reason(exc)
             plan = CleaningPlan(
                 summary=f"Proposed {len(baseline_ops)} cleaning operations based on data profiling rules.",
                 operations=baseline_ops,
@@ -205,7 +221,15 @@ def propose_cleaning_node(state: RunState) -> dict[str, Any]:
         trace_entry["llm_fallback_reason"] = llm_error
     trace.append(trace_entry)
 
+    messages = list(state.get("agent_messages", []))
+    send(messages, "propose_cleaning", "supervisor", "result", "Cleaning proposal ready.")
+    send(messages, "supervisor", "user", "request", f"Review {len(plan_dicts)} cleaning operations.")
     return {
+        "agent_messages": messages,
+        "current_task": "propose_cleaning",
+        "next_task": "cleaning_approval",
+        "completed": [*state["completed"], "propose_cleaning"],
+        "attempts": {**state["attempts"], "propose_cleaning": 1},
         "stage": "awaiting_cleaning_approval",
         "artifact_paths": artifact_paths,
         "cleaning_plan": plan_dicts,
@@ -226,6 +250,8 @@ def apply_cleaning_node(state: RunState) -> dict[str, Any]:
     run_id = state["run_id"]
     store = ArtifactStore()
 
+    if not state.get("cleaning_approved"):
+        raise ValueError("Cleaning requires approval")
     raw_df = store.load_parquet(state["raw_data_path"])
     operations = [CleaningOperation(**op) for op in state.get("cleaning_plan", [])]
 

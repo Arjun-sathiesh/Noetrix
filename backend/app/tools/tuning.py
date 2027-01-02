@@ -240,6 +240,12 @@ def main() -> None:
 
     result = raw_df.copy()
     result["prediction"] = preds
+    def spreadsheet_safe(value):
+        if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+            return "'" + value
+        return value
+    result = result.map(spreadsheet_safe)
+    result.columns = [spreadsheet_safe(str(column)) for column in result.columns]
     result.to_csv(out_path, index=False)
     print(f"Saved {{len(result):,}} predictions to {{out_path}}")
 

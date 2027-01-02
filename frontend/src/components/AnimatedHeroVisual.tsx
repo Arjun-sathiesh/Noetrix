@@ -4,39 +4,39 @@ import { motion } from "motion/react";
 import { CheckCircle2, ShieldAlert, Sparkles, TrendingUp } from "lucide-react";
 
 const BAR_DATA = [
-  { label: "Age", h: 72, color: "#0F5132" },
+  { label: "Age", h: 72, color: "#5741C4" },
   { label: "Income", h: 90, color: "#0F766E" },
-  { label: "Tenure", h: 58, color: "#1D4ED8" },
-  { label: "Score", h: 84, color: "#D95D39" },
+  { label: "Tenure", h: 58, color: "#5741C4" },
+  { label: "Score", h: 84, color: "#5741C4" },
   { label: "Spend", h: 66, color: "#C27803" },
   { label: "Churn", h: 48, color: "#7C3AED" },
 ];
 
 const SCHEMA_ROWS = [
-  { col: "customer_id", type: "id_key", badge: "#1D4ED8", soft: "#EAF1FF", quality: "100%" },
-  { col: "monthly_rev", type: "currency", badge: "#0F5132", soft: "#E6F5EE", quality: "97%" },
+  { col: "customer_id", type: "id_key", badge: "#5741C4", soft: "#EBE9FF", quality: "100%" },
+  { col: "monthly_rev", type: "currency", badge: "#5741C4", soft: "#EBE9FF", quality: "97%" },
   { col: "signup_date", type: "datetime", badge: "#0F766E", soft: "#E6F6F4", quality: "94%" },
-  { col: "region_code", type: "category", badge: "#D95D39", soft: "#FDEFEA", quality: "89%" },
+  { col: "region_code", type: "category", badge: "#5741C4", soft: "#EBE9FF", quality: "89%" },
 ];
 
 export function AnimatedHeroVisual() {
   return (
-    <div className="relative mx-auto w-full overflow-hidden rounded-3xl border-2 border-[#111111] bg-white p-4 shadow-[8px_8px_0px_#DFDDD4] sm:p-6">
+    <div className="relative mx-auto w-full overflow-hidden rounded-3xl border-2 border-[#101023] bg-white p-4 shadow-[8px_8px_0px_#DDDEEC] sm:p-6">
       {/* Crisp solid vermilion accent strip — ZERO gradients */}
-      <div className="absolute inset-x-0 top-0 h-1.5 bg-[#E84A27]" />
+      <div className="absolute inset-x-0 top-0 h-1.5 bg-[#5741C4]" />
 
       {/* Window Chrome */}
-      <div className="relative z-10 mb-5 flex items-center justify-between border-b border-[#EFECE4] pb-3.5">
+      <div className="relative z-10 mb-5 flex items-center justify-between border-b border-[#E9EAF5] pb-3.5">
         <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#D95D39]" />
+          <span className="h-2.5 w-2.5 rounded-full bg-[#5741C4]" />
           <span className="h-2.5 w-2.5 rounded-full bg-[#F59E0B]" />
           <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" />
-          <span className="ml-3 rounded-md bg-[#F4F3EF] px-2.5 py-0.5 font-mono text-[10px] text-[#52525B]">
+          <span className="ml-3 rounded-md bg-[#F3F4FB] px-2.5 py-0.5 font-mono text-[10px] text-[#50506B]">
             workspace / retail_churn_2026.csv
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 rounded-full border border-[#B7DFCA] bg-[#E6F5EE] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#0F5132]">
+        <div className="flex items-center gap-1.5 rounded-full border border-[#D1CBFA] bg-[#EBE9FF] px-2.5 py-0.5 font-mono text-[10px] font-medium text-[#5741C4]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-pulse-soft" />
           <span>8 agents synced</span>
         </div>
@@ -45,13 +45,13 @@ export function AnimatedHeroVisual() {
       {/* Main Studio Grid */}
       <div className="relative z-10 grid gap-4 md:grid-cols-12">
         {/* Left: Live Schema Ledger */}
-        <div className="relative overflow-hidden rounded-2xl border border-[#DFDDD4] bg-[#F6F5F0] p-4 md:col-span-5">
+        <div className="relative overflow-hidden rounded-2xl border border-[#DDDEEC] bg-[#F3F4FB] p-4 md:col-span-5">
 
           <div className="mb-3 flex items-center justify-between">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#52525B]">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#50506B]">
               Schema Ledger
             </span>
-            <span className="font-mono text-[10px] text-[#0F5132]">12,480 rows</span>
+            <span className="font-mono text-[10px] text-[#5741C4]">12,480 rows</span>
           </div>
 
           <div className="space-y-2.5">
@@ -61,10 +61,10 @@ export function AnimatedHeroVisual() {
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: 0.35 + idx * 0.08, duration: 0.4 }}
-                className="flex items-center justify-between rounded-xl border border-[#ECEAE2] bg-white px-3 py-2"
+                className="flex items-center justify-between rounded-xl border border-[#E9EAF5] bg-white px-3 py-2"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-mono text-[11px] font-medium text-[#18181B]">
+                  <p className="truncate font-mono text-[11px] font-medium text-[#101023]">
                     {row.col}
                   </p>
                   <span
@@ -74,7 +74,7 @@ export function AnimatedHeroVisual() {
                     {row.type}
                   </span>
                 </div>
-                <span className="font-mono text-[11px] font-semibold text-[#18181B]">
+                <span className="font-mono text-[11px] font-semibold text-[#101023]">
                   {row.quality}
                 </span>
               </motion.div>
@@ -85,15 +85,15 @@ export function AnimatedHeroVisual() {
         {/* Center/Right: Animated Signal Chart + Distribution Bars */}
         <div className="flex flex-col gap-4 md:col-span-7">
           {/* Trend Line Panel */}
-          <div className="rounded-2xl border border-[#EAE7DE] bg-[#FAF9F7] p-4">
+          <div className="rounded-2xl border border-[#EAE7DE] bg-[#F3F4FB] p-4">
             <div className="mb-2 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <TrendingUp className="h-3.5 w-3.5 text-[#0F5132]" />
-                <span className="text-xs font-semibold text-[#18181B]">
+                <TrendingUp className="h-3.5 w-3.5 text-[#5741C4]" />
+                <span className="text-xs font-semibold text-[#101023]">
                   Verified Revenue Signal
                 </span>
               </div>
-              <span className="rounded-full bg-[#E6F5EE] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#0F5132]">
+              <span className="rounded-full bg-[#EBE9FF] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#5741C4]">
                 +24.8% lift
               </span>
             </div>
@@ -101,7 +101,7 @@ export function AnimatedHeroVisual() {
             <svg viewBox="0 0 360 96" className="h-24 w-full" aria-hidden="true">
               <motion.path
                 d="M8 76 C 56 68, 84 52, 128 56 C 174 60, 198 30, 246 34 C 288 37, 314 14, 352 10 L352 92 L8 92 Z"
-                fill="#FEF0EC"
+                fill="#EBE9FF"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.7, duration: 0.6 }}
@@ -109,7 +109,7 @@ export function AnimatedHeroVisual() {
               <motion.path
                 d="M8 76 C 56 68, 84 52, 128 56 C 174 60, 198 30, 246 34 C 288 37, 314 14, 352 10"
                 fill="none"
-                stroke="#E84A27"
+                stroke="#5741C4"
                 strokeWidth="3.2"
                 strokeLinecap="round"
                 initial={{ pathLength: 0 }}
@@ -118,7 +118,7 @@ export function AnimatedHeroVisual() {
               />
               {[
                 { cx: 128, cy: 56, fill: "#0F766E" },
-                { cx: 246, cy: 34, fill: "#1D4ED8" },
+                { cx: 246, cy: 34, fill: "#5741C4" },
                 { cx: 352, cy: 10, fill: "#10B981" },
               ].map((pt, idx) => (
                 <motion.circle
@@ -139,12 +139,12 @@ export function AnimatedHeroVisual() {
 
           {/* Bottom Split: Colorful Bars + Floating HITL Badge */}
           <div className="grid gap-4 sm:grid-cols-12">
-            <div className="rounded-2xl border border-[#EAE7DE] bg-[#FAF9F7] p-4 sm:col-span-7">
+            <div className="rounded-2xl border border-[#EAE7DE] bg-[#F3F4FB] p-4 sm:col-span-7">
               <div className="mb-3 flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#18181B]">
+                <span className="text-[11px] font-semibold text-[#101023]">
                   Feature Strength
                 </span>
-                <span className="font-mono text-[9px] text-[#71717A]">SHAP est.</span>
+                <span className="font-mono text-[9px] text-[#66667F]">SHAP est.</span>
               </div>
               <div className="flex h-20 items-end justify-between gap-2">
                 {BAR_DATA.map((bar, idx) => (
@@ -160,7 +160,7 @@ export function AnimatedHeroVisual() {
                       style={{ backgroundColor: bar.color }}
                       className="w-full rounded-t-md opacity-85"
                     />
-                    <span className="font-mono text-[8px] text-[#71717A]">
+                    <span className="font-mono text-[8px] text-[#66667F]">
                       {bar.label}
                     </span>
                   </div>
@@ -177,10 +177,10 @@ export function AnimatedHeroVisual() {
                 <ShieldAlert className="h-3.5 w-3.5" />
                 <span>HITL Gate 1</span>
               </div>
-              <p className="mt-2 text-xs font-medium leading-snug text-[#18181B]">
+              <p className="mt-2 text-xs font-medium leading-snug text-[#101023]">
                 4 cleaning fixes ready for review
               </p>
-              <div className="mt-3 flex items-center gap-1.5 rounded-lg bg-[#0F5132] px-2.5 py-1.5 text-[10px] font-medium text-white">
+              <div className="mt-3 flex items-center gap-1.5 rounded-lg bg-[#5741C4] px-2.5 py-1.5 text-[10px] font-medium text-white">
                 <CheckCircle2 className="h-3 w-3" />
                 <span>Approve &amp; execute</span>
               </div>

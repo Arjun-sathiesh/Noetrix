@@ -55,10 +55,10 @@ export function StepTracker({ stage }: { stage: string }) {
                 transition={{ delay: index * 0.03 }}
                 className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                   status === "done"
-                    ? "border-[#CBE0D5] bg-[#E6F2EC] text-[#0F5132]"
+                    ? "border-desk-line bg-desk-success text-desk-accent"
                     : status === "paused"
-                    ? "border-[#F1C98A] bg-[#FEF3C7] text-[#92400E]"
-                    : "border-[#E4E2DA] bg-[#F4F3EF]/80 text-[#71717A]"
+                    ? "border-desk-line bg-desk-warning text-desk-amber"
+                    : "border-desk-line bg-desk-inset/80 text-desk-muted"
                 }`}
               >
                 {status === "done" ? (
@@ -77,7 +77,7 @@ export function StepTracker({ stage }: { stage: string }) {
               {index < STEPS.length - 1 && (
                 <div
                   className={`h-[1px] flex-1 ${
-                    status === "done" ? "bg-[#0F5132]/35" : "bg-[#E4E2DA]"
+                    status === "done" ? "bg-desk-action/35" : "bg-desk-strong"
                   }`}
                 />
               )}

@@ -21,9 +21,9 @@ const STAGES = [
     desc: "Multi-encoding CSV/Excel/JSON loader, header deduplication, disguised null detection, skewness, and target discovery.",
     status: "live",
     icon: ScanSearch,
-    accent: "#0F5132",
-    soft: "#E6F5EE",
-    border: "#B7DFCA",
+    accent: "#5741C4",
+    soft: "#EBE9FF",
+    border: "#D1CBFA",
   },
   {
     step: "03",
@@ -43,9 +43,9 @@ const STAGES = [
     desc: "Automated distributions, correlation matrices, Chi-square, t-tests, ANOVA, and normality diagnostics.",
     status: "live",
     icon: FlaskConical,
-    accent: "#1D4ED8",
-    soft: "#EAF1FF",
-    border: "#BFD4FF",
+    accent: "#5741C4",
+    soft: "#EBE9FF",
+    border: "#D1CBFA",
   },
   {
     step: "06",
@@ -54,8 +54,8 @@ const STAGES = [
     desc: "Readable Plotly specs and static report exports tailored to variable types and cardinality.",
     status: "live",
     icon: BarChart3,
-    accent: "#D95D39",
-    soft: "#FDEFEA",
+    accent: "#5741C4",
+    soft: "#EBE9FF",
     border: "#F4C6B7",
   },
   {
@@ -86,19 +86,19 @@ export function PipelineShowcase() {
   return (
     <section
       id="pipeline"
-      className="mx-auto max-w-6xl border-t border-[#E4E2DA] px-6 py-24"
+      className="mx-auto max-w-6xl border-t border-[#DDDEEC] px-6 py-24"
     >
       <div className="mb-14 flex flex-col justify-between gap-6 md:flex-row md:items-end">
         <div>
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#1D4ED8]">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-[#5741C4]">
             Architecture
           </p>
-          <h2 className="mt-3 font-serif text-4xl leading-[1.08] tracking-tight text-[#18181B] sm:text-5xl">
+          <h2 className="mt-3 font-serif text-4xl leading-[1.08] tracking-tight text-[#101023] sm:text-5xl">
             Eight disciplined steps,{" "}
             <span className="italic text-[#0F766E]">one calm workspace.</span>
           </h2>
         </div>
-        <p className="max-w-md text-sm leading-relaxed text-[#52525B]">
+        <p className="max-w-md text-sm leading-relaxed text-[#50506B]">
           LLMs plan and interpret; deterministic Python tools execute every
           calculation so no statistic or model metric is ever hallucinated.
         </p>
@@ -121,7 +121,7 @@ export function PipelineShowcase() {
                 ease: [0.22, 1, 0.36, 1],
               }}
               style={{
-                borderColor: isLive ? item.border : "#E4E2DA",
+                borderColor: isLive ? item.border : "#DDDEEC",
               }}
               className={`group relative overflow-hidden rounded-2xl border p-6 transition-shadow duration-200 ${
                 isLive
@@ -136,7 +136,7 @@ export function PipelineShowcase() {
               />
 
               <div className="mb-5 flex items-center justify-between">
-                <span className="font-mono text-xs font-medium text-[#71717A]">
+                <span className="font-mono text-xs font-medium text-[#66667F]">
                   {item.step}
                 </span>
                 {isLive ? (
@@ -177,7 +177,7 @@ export function PipelineShowcase() {
                 <Icon className="h-4.5 w-4.5" />
               </div>
 
-              <h3 className="text-[16px] font-semibold tracking-tight text-[#18181B]">
+              <h3 className="text-[16px] font-semibold tracking-tight text-[#101023]">
                 {item.title}
               </h3>
               <p
@@ -186,7 +186,7 @@ export function PipelineShowcase() {
               >
                 {item.agent}
               </p>
-              <p className="mt-3 text-sm leading-relaxed text-[#52525B]">
+              <p className="mt-3 text-sm leading-relaxed text-[#50506B]">
                 {item.desc}
               </p>
             </motion.article>

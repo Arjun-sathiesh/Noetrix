@@ -1,21 +1,21 @@
 "use client";
+import { verifyEmail, accountRecovery, resetPassword } from "@/lib/api";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { SalesChart } from "@/components/SalesChart";
+import { Mark } from "@/components/Signal";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertCircle,
   ArrowLeft,
-  BarChart3,
   CheckCircle2,
   Eye,
   EyeOff,
   Loader2,
   Lock,
   Mail,
-  ShieldCheck,
-  Sparkles,
   User,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
@@ -38,7 +38,10 @@ declare global {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, login, signup, loginWithGoogleToken } = useAuth();
+  const { user, login, completeLogin, signup, loginWithGoogleToken } = useAuth();
+  const [challenge, setChallenge] = useState("");
+  const [code, setCode] = useState("");
+  const [resetToken, setResetToken] = useState("");
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -47,6 +50,24 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const recoveryToken = params.get("reset");
+    if (recoveryToken) {
+      window.history.replaceState(null, "", "/login");
+      queueMicrotask(() => {
+        setResetToken(recoveryToken);
+        setInfo("Enter a new password with at least 12 characters.");
+      });
+      return;
+    }
+    const token = params.get("verify");
+    if (!token) return;
+    window.history.replaceState(null, "", "/login");
+    verifyEmail(token).then((response) => setInfo(response.message))
+      .catch((err) => setError(err instanceof Error ? err.message : "Verification failed."));
+  }, []);
 
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
 
@@ -60,6 +81,7 @@ export default function LoginPage() {
     if (!googleClientId) return;
     const script = document.createElement("script");
     script.src = "https://accounts.google.com/gsi/client";
+    script.nonce = document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce || "";
     script.async = true;
     script.defer = true;
     script.onload = () => {
@@ -72,7 +94,9 @@ export default function LoginPage() {
             await loginWithGoogleToken(resp.credential);
             router.push("/workspace");
           } catch (err) {
-            setError(err instanceof Error ? err.message : "Google Sign-In failed.");
+            setError(
+              err instanceof Error ? err.message : "Google Sign-In failed.",
+            );
           } finally {
             setSubmitting(false);
           }
@@ -91,10 +115,20 @@ export default function LoginPage() {
     setInfo(null);
     setSubmitting(true);
     try {
+      if (challenge) { await completeLogin(challenge, code); router.push("/workspace"); return; }
+      if (resetToken) {
+        const response = await resetPassword(resetToken, password);
+        setResetToken(""); setPassword(""); setInfo(response.message);
+        return;
+      }
       if (mode === "login") {
-        await login(email, password);
+        const next = await login(email, password);
+        if (next) { setChallenge(next); setInfo("Check your email for an eight-digit sign-in code."); return; }
       } else {
         await signup(email, name, password);
+        setInfo("Check your email to verify your account before signing in.");
+        setMode("login");
+        return;
       }
       router.push("/workspace");
     } catch (err) {
@@ -108,7 +142,7 @@ export default function LoginPage() {
     setError(null);
     if (!googleClientId) {
       setInfo(
-        "To enable live Google Sign-In, set GOOGLE_CLIENT_ID in backend/.env and NEXT_PUBLIC_GOOGLE_CLIENT_ID in frontend/.env.local. Email & password sign-in works immediately right now!"
+        "To enable live Google Sign-In, set GOOGLE_CLIENT_ID in backend/.env and NEXT_PUBLIC_GOOGLE_CLIENT_ID in frontend/.env.local. Email & password sign-in works immediately right now!",
       );
       return;
     }
@@ -120,89 +154,30 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F5F0] lg:grid lg:grid-cols-12">
-      {/* Left Flat Solid Editorial Studio Showcase — ZERO Gradients */}
-      <div className="relative hidden overflow-hidden bg-[#111111] p-12 text-white lg:col-span-6 lg:flex lg:flex-col lg:justify-between">
-        <div className="relative z-10 flex items-center justify-between">
-          <Link href="/" className="inline-flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#E84A27] text-sm font-bold text-white">
-              N
-            </div>
-            <span className="text-lg font-bold tracking-tight">Noetrix</span>
-          </Link>
-          <span className="rounded-full border border-white/25 bg-white/10 px-3 py-1 font-mono text-[10px] uppercase tracking-widest backdrop-blur">
-            Multi-Agent Studio
-          </span>
+    <div className="min-h-screen text-[#2c161c] bg-[#faeee2] lg:grid lg:grid-cols-12">
+      <section className="auth-story flex flex-col justify-between bg-[#160f14] px-6 py-6 text-[#fff5e9] lg:col-span-6 lg:p-12">
+        <Link href="/" className="nx-brand">
+          <Mark />
+          Noetrix
+        </Link>
+        <div className="hidden lg:block">
+          <h1>
+            Every dataset
+            <br />
+            <em>tells a story.</em>
+          </h1>
+          <SalesChart />
         </div>
-
-        <div className="relative z-10 my-auto max-w-md space-y-6">
-          <motion.h1
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.55 }}
-            className="font-serif text-5xl leading-[1.06] tracking-tight"
-          >
-            Your datasets, dashboards &amp; models—{" "}
-            <span className="italic text-[#E84A27]">saved forever.</span>
-          </motion.h1>
-          <p className="text-sm leading-relaxed text-white/80">
-            Sign in to keep a private history of every uploaded file, resume
-            cleaned pipelines, reopen Power BI–style dashboards, and download
-            tuned `.joblib` models anytime.
-          </p>
-
-          {/* Animated floating preview cards */}
-          <div className="grid gap-3 pt-2">
-            {[
-              {
-                icon: ShieldCheck,
-                title: "Persistent Run History",
-                desc: "Every run, report & model stays saved in SQLite across restarts.",
-              },
-              {
-                icon: BarChart3,
-                title: "Instant BI Dashboards",
-                desc: "Reopen cross-filtered Plotly visuals and custom charts in one click.",
-              },
-              {
-                icon: Sparkles,
-                title: "Optuna + Explainability",
-                desc: "Keep tuned models, Elbow curves & `predict.py` scripts organized.",
-              },
-            ].map((item, idx) => {
-              const Icon = item.icon;
-              return (
-                <motion.div
-                  key={item.title}
-                  initial={{ opacity: 0, x: -16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.15 + idx * 0.1, duration: 0.45 }}
-                  className="flex items-start gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md"
-                >
-                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15">
-                    <Icon className="h-4 w-4 text-[#A7F3D0]" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-white">{item.title}</p>
-                    <p className="mt-0.5 text-[11px] text-white/75">{item.desc}</p>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-        </div>
-
-        <p className="relative z-10 font-mono text-[11px] text-white/60">
-          PBKDF2-SHA256 salted hashing · Google OAuth 2.0 ready
+        <p className="hidden text-sm text-[#d6c4c2] lg:block">
+          Explore the sample chart above, or sign in to work with your data.
         </p>
-      </div>
-
+      </section>
       {/* Right Auth Form Panel */}
-      <div className="flex min-h-screen flex-col items-center justify-center px-6 py-12 lg:col-span-6">
+      <div className="flex min-h-[calc(100svh-9rem)] flex-col items-center justify-center px-6 py-8 lg:min-h-screen lg:py-12 lg:col-span-6">
         <div className="w-full max-w-md">
           <Link
             href="/"
-            className="mb-8 inline-flex items-center gap-1.5 text-xs font-medium text-[#52525B] transition hover:text-[#0F5132]"
+            className="mb-8 inline-flex items-center gap-1.5 text-xs font-medium text-[#644d47] transition hover:text-[#ad4026]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to home
@@ -212,13 +187,13 @@ export default function LoginPage() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="rounded-3xl border border-[#E4E2DA] bg-white p-7 shadow-[0_20px_60px_rgba(24,24,27,0.06)] sm:p-9"
+            className="rounded-3xl border border-[#dfc8bb] bg-white p-7 shadow-[0_20px_60px_rgba(24,24,27,0.06)] sm:p-9"
           >
             <div className="mb-6 text-center">
-              <h2 className="font-serif text-3xl text-[#18181B]">
+              <h2 className="font-serif text-5xl text-[#2c161c]">
                 {mode === "login" ? "Welcome back" : "Create your account"}
               </h2>
-              <p className="mt-1.5 text-xs text-[#52525B]">
+              <p className="mt-1.5 text-xs text-[#644d47]">
                 {mode === "login"
                   ? "Sign in to access your saved datasets & AutoML runs."
                   : "Start saving your analytics history in seconds."}
@@ -226,7 +201,7 @@ export default function LoginPage() {
             </div>
 
             {/* Smooth animated mode switcher */}
-            <div className="relative mb-6 grid grid-cols-2 rounded-xl bg-[#F4F3EF] p-1">
+            <div className="relative mb-6 grid grid-cols-2 rounded-xl bg-[#faeee2] p-1">
               {(["login", "signup"] as const).map((tab) => {
                 const active = mode === tab;
                 return (
@@ -239,13 +214,19 @@ export default function LoginPage() {
                       setInfo(null);
                     }}
                     className={`relative z-10 rounded-lg py-2 text-xs font-semibold transition-colors ${
-                      active ? "text-[#18181B]" : "text-[#71717A] hover:text-[#18181B]"
+                      active
+                        ? "text-[#2c161c]"
+                        : "text-[#765e55] hover:text-[#2c161c]"
                     }`}
                   >
                     {active && (
                       <motion.span
                         layoutId="authModePill"
-                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                        transition={{
+                          type: "spring",
+                          stiffness: 420,
+                          damping: 32,
+                        }}
                         className="absolute inset-0 -z-10 rounded-lg bg-white shadow-sm"
                       />
                     )}
@@ -262,7 +243,7 @@ export default function LoginPage() {
               whileTap={{ scale: 0.99 }}
               onClick={handleGoogleClick}
               disabled={submitting}
-              className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#DDDAD0] bg-white px-4 py-2.5 text-xs font-semibold text-[#18181B] shadow-sm transition hover:border-[#0F5132]/40 hover:bg-[#FAF9F7] disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#DDDAD0] bg-white px-4 py-2.5 text-xs font-semibold text-[#2c161c] shadow-sm transition hover:border-[#ad4026]/40 hover:bg-[#faeee2] disabled:opacity-60"
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
                 <path
@@ -291,7 +272,17 @@ export default function LoginPage() {
               <span className="h-px flex-1 bg-[#EAE7DE]" />
             </div>
 
-            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+            {mode === "login" && !resetToken && <div className="flex gap-4 text-sm mb-4">
+                {[false, true].map((resend) => <button key={String(resend)} type="button" disabled={submitting || !email}
+                  onClick={async () => {
+                    setSubmitting(true); setError(null);
+                    try { setInfo((await accountRecovery(email, resend)).message); }
+                    catch (err) { setError(err instanceof Error ? err.message : "Request failed."); }
+                    finally { setSubmitting(false); }
+                  }}>{resend ? "Resend verification email" : "Forgot password?"}</button>)}
+              </div>}
+              <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+                {challenge && <label>Sign-in code<input aria-label="Sign-in code" className="block w-full rounded p-3 text-black" value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8} required /></label>}
               <AnimatePresence mode="popLayout">
                 {mode === "signup" && (
                   <motion.label
@@ -301,7 +292,7 @@ export default function LoginPage() {
                     exit={{ opacity: 0, height: 0 }}
                     className="block overflow-hidden text-xs"
                   >
-                    <span className="mb-1 block font-medium text-[#52525B]">
+                    <span className="mb-1 block font-medium text-[#644d47]">
                       Full name
                     </span>
                     <div className="relative">
@@ -312,7 +303,7 @@ export default function LoginPage() {
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Arjun Sathiesh"
-                        className="w-full rounded-xl border border-[#D8D5CC] bg-[#FAF9F7] py-2.5 pl-9 pr-3 text-sm text-[#18181B] transition focus:border-[#0F5132] focus:bg-white focus:outline-none"
+                        className="w-full rounded-xl border border-[#D8D5CC] bg-[#faeee2] py-2.5 pl-9 pr-3 text-sm text-[#2c161c] transition focus:border-[#ad4026] focus:bg-white focus:outline-none"
                       />
                     </div>
                   </motion.label>
@@ -320,22 +311,24 @@ export default function LoginPage() {
               </AnimatePresence>
 
               <label className="block text-xs">
-                <span className="mb-1 block font-medium text-[#52525B]">Email</span>
+                <span className="mb-1 block font-medium text-[#644d47]">
+                  Email
+                </span>
                 <div className="relative">
                   <Mail className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#A1A1AA]" />
                   <input
                     type="email"
-                    required
+                    required={!resetToken}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full rounded-xl border border-[#D8D5CC] bg-[#FAF9F7] py-2.5 pl-9 pr-3 text-sm text-[#18181B] transition focus:border-[#0F5132] focus:bg-white focus:outline-none"
+                    className="w-full rounded-xl border border-[#D8D5CC] bg-[#faeee2] py-2.5 pl-9 pr-3 text-sm text-[#2c161c] transition focus:border-[#ad4026] focus:bg-white focus:outline-none"
                   />
                 </div>
               </label>
 
               <label className="block text-xs">
-                <span className="mb-1 block font-medium text-[#52525B]">
+                <span className="mb-1 block font-medium text-[#644d47]">
                   Password
                 </span>
                 <div className="relative">
@@ -343,16 +336,16 @@ export default function LoginPage() {
                   <input
                     type={showPassword ? "text" : "password"}
                     required
-                    minLength={6}
+                    minLength={mode === "signup" || resetToken ? 12 : 1}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 6 characters"
-                    className="w-full rounded-xl border border-[#D8D5CC] bg-[#FAF9F7] py-2.5 pl-9 pr-10 text-sm text-[#18181B] transition focus:border-[#0F5132] focus:bg-white focus:outline-none"
+                    placeholder="At least 12 characters"
+                    className="w-full rounded-xl border border-[#D8D5CC] bg-[#faeee2] py-2.5 pl-9 pr-10 text-sm text-[#2c161c] transition focus:border-[#ad4026] focus:bg-white focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3 top-2.5 text-[#71717A] hover:text-[#18181B]"
+                    className="absolute right-3 top-2.5 text-[#765e55] hover:text-[#2c161c]"
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />
@@ -381,7 +374,7 @@ export default function LoginPage() {
                     initial={{ opacity: 0, y: -4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
-                    className="flex items-start gap-2 rounded-xl border border-[#BFD4FF] bg-[#EAF1FF] px-3.5 py-2.5 text-xs text-[#1E40AF]"
+                    className="flex items-start gap-2 rounded-xl border border-[#D1CBFA] bg-[#ffe1c9] px-3.5 py-2.5 text-xs text-[#1E40AF]"
                   >
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <span>{info}</span>
@@ -394,15 +387,15 @@ export default function LoginPage() {
                 whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.99 }}
                 disabled={submitting}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#111111] bg-[#E84A27] py-3 text-sm font-semibold text-white shadow-[3px_3px_0px_#111111] transition hover:bg-[#C93A1B] disabled:opacity-60"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border-2 border-[#2c161c] bg-[#ad4026] py-3 text-sm font-semibold text-white shadow-[3px_3px_0px_#2c161c] transition hover:bg-[#8b3019] disabled:opacity-60"
               >
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    {mode === "login" ? "Signing in…" : "Creating account…"}
+                    {mode === "login" ? "Signing inâ€¦" : "Creating accountâ€¦"}
                   </>
                 ) : mode === "login" ? (
-                  "Sign In"
+                  resetToken ? "Update password" : challenge ? "Verify code" : "Sign In"
                 ) : (
                   "Create Account"
                 )}

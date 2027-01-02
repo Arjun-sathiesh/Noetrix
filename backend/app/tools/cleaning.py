@@ -237,6 +237,8 @@ def apply_cleaning_plan(
             continue
 
         col = op.column
+        converting = op.action in ("cast_numeric", "cast_datetime")
+        before_count = int(cleaned[col].count()) if converting else 0
         try:
             if op.action == "drop_column":
                 cleaned = cleaned.drop(columns=[col])
@@ -331,6 +333,8 @@ def apply_cleaning_plan(
                     "column": col,
                     "status": "applied",
                     "detail": detail,
+                    **({"lost_fraction": 1 - int(cleaned[col].count()) / before_count}
+                       if before_count else {}),
                 }
             )
         except Exception as exc:
